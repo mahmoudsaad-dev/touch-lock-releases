@@ -104,6 +104,9 @@ def tap(wants, tag, scrolls=8):
         ns = nodes()
         n = find(ns, wants)
         if n:
+            time.sleep(1.5)
+            ns2 = nodes()
+            n = find(ns2, wants) or n
             before = shot("pre-%s.png" % tag)
             sh("adb shell input tap %d %d" % (n["cx"], n["cy"]))
             time.sleep(2.0)
@@ -132,6 +135,9 @@ sh("adb wait-for-device")
 for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
     sh("adb shell settings put global %s 0" % s)
 sh("adb install -r " + APK)
+sh("adb shell wm size 1080x1920")
+sh("adb shell wm density 420")
+time.sleep(2)
 sh("adb shell appops set %s SYSTEM_ALERT_WINDOW allow" % PKG)
 sh("adb shell settings put secure enabled_accessibility_services %s/%s.BridgeA11yService"
    % (PKG, PKG))
@@ -196,7 +202,10 @@ shot("13-main-again.png")
 tap(["تقرير فحص"], "14-report-again")
 step("report-again")
 
-sh("adb logcat -d > " + os.path.join(OUT, "logcat.txt"))
+try:
+    sh("adb logcat -d > " + os.path.join(OUT, "logcat.txt"))
+except Exception as e:
+    log("logcat dump failed: %s" % e)
 sh("adb shell dumpsys window windows > " + os.path.join(OUT, "windows.txt"))
 sh("adb shell dumpsys activity services %s > %s" % (PKG, os.path.join(OUT, "services.txt")))
 log("MISSED STEPS: " + (", ".join(FAILS) if FAILS else "none"))
