@@ -1,5 +1,10 @@
-"""Drives TouchBridge on a booted emulator: install, start the panel, press X, press Home,
-open the report screen. Screenshots and logcat land in the artifacts folder."""
+"""Drives TouchBridge on a booted emulator: install, report screen, region, panel, X, Home.
+
+Every step is written to artifacts/drive.log with the app's pid before and after and a
+screenshot, so the log alone shows whether the app survived. Taps are found by reading the
+screen with uiautomator; when the target is below the fold the driver scrolls to it.
+"""
+import hashlib
 import os
 import re
 import subprocess
@@ -12,145 +17,172 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else "artifacts"
 PKG = "dev.mahmoud.touchbridge"
 os.makedirs(OUT, exist_ok=True)
 LOG = open(os.path.join(OUT, "drive.log"), "a", encoding="utf-8")
+FAILS = []
 
 
-def sh(cmd, timeout=120):
-    r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
-    LOG.write("$ %s\n%s%s\n" % (cmd, r.stdout, r.stderr))
+def log(msg):
+    LOG.write(msg + "\n")
     LOG.flush()
-    return (r.stdout or "") + (r.stderr or "")
+    print(msg)
+
+
+def sh(cmd, timeout=180):
+    try:
+        r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+        out = (r.stdout or "") + (r.stderr or "")
+    except subprocess.TimeoutExpired:
+        out = "TIMEOUT"
+    log("$ %s\n%s" % (cmd, out.strip()[:1500]))
+    return out
 
 
 def shot(name):
     data = subprocess.run("adb exec-out screencap -p", shell=True,
-                          capture_output=True, timeout=120).stdout
-    path = os.path.join(OUT, name)
-    with open(path, "wb") as f:
+                          capture_output=True, timeout=180).stdout
+    with open(os.path.join(OUT, name), "wb") as f:
         f.write(data)
-    LOG.write("shot %s (%d bytes)\n" % (name, len(data)))
-    LOG.flush()
+    h = hashlib.sha256(data).hexdigest()[:12]
+    log("shot %s (%d bytes, %s)" % (name, len(data), h))
+    return h
 
 
 def alive():
     return sh("adb shell pidof " + PKG).strip()
 
 
-def crash_seen():
-    out = sh("adb logcat -d -t 400")
-    return "FATAL EXCEPTION" in out
-
-
-def dump():
+def nodes():
     sh("adb shell uiautomator dump /sdcard/ui.xml")
-    subprocess.run("adb pull /sdcard/ui.xml /tmp/ui.xml", shell=True, capture_output=True)
+    xml = subprocess.run("adb exec-out cat /sdcard/ui.xml", shell=True,
+                         capture_output=True, timeout=120).stdout
+    if not xml.strip():
+        return []
     try:
-        return ET.parse("/tmp/ui.xml").getroot()
-    except Exception:
-        return None
-
-
-def find_bounds(root, wants):
-    if root is None:
-        return None
+        root = ET.fromstring(xml.decode("utf-8", "replace"))
+    except Exception as e:
+        log("dump parse failed: %s" % e)
+        return []
+    out = []
     for n in root.iter("node"):
-        t = (n.get("text") or "") + " " + (n.get("content-desc") or "")
+        b = n.get("bounds") or ""
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)
+        if not m:
+            continue
+        a, bb, c, d = map(int, m.groups())
+        out.append({"text": n.get("text") or "", "desc": n.get("content-desc") or "",
+                    "cls": n.get("class") or "", "click": n.get("clickable") == "true",
+                    "cx": (a + c) // 2, "cy": (bb + d) // 2,
+                    "area": max(0, c - a) * max(0, d - bb)})
+    return out
+
+
+def show(ns, tag):
+    log("--- %s: %d nodes" % (tag, len(ns)))
+    for n in ns[:60]:
+        t = (n["text"] or n["desc"]).replace("\n", " ")[:40]
+        if t:
+            log("    %s @%d,%d  %s" % (n["cls"].split(".")[-1], n["cx"], n["cy"], t))
+
+
+def find(ns, wants):
+    for n in ns:
+        t = n["text"] + " " + n["desc"]
         for w in wants:
-            if w in t:
-                m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds") or "")
-                if m:
-                    a, b, c, d = map(int, m.groups())
-                    if c > a and d > b:
-                        return ((a + c) // 2, (b + d) // 2)
+            if w in t and n["area"] > 0:
+                return n
     return None
 
 
-def tap(wants, tag, tries=4):
-    for _ in range(tries):
-        p = find_bounds(dump(), wants)
-        if p:
-            sh("adb shell input tap %d %d" % p)
-            LOG.write("tap %s at %s\n" % (tag, p))
-            LOG.flush()
-            time.sleep(1.8)
+def tap(wants, tag, scrolls=4):
+    for attempt in range(scrolls + 1):
+        ns = nodes()
+        n = find(ns, wants)
+        if n:
+            before = shot("pre-%s.png" % tag)
+            sh("adb shell input tap %d %d" % (n["cx"], n["cy"]))
+            time.sleep(2.0)
+            after = shot("%s.png" % tag)
+            log("tap %s at %d,%d screen %s -> %s" % (tag, n["cx"], n["cy"], before, after))
             return True
-        time.sleep(1.5)
-    LOG.write("MISS %s\n" % tag)
-    LOG.flush()
+        if attempt == 0:
+            show(ns, "miss-" + tag)
+        # the target may be below the fold: scroll and look again
+        sh("adb shell input swipe 160 520 160 200 300")
+        time.sleep(1.2)
+    FAILS.append(tag)
+    log("MISS %s" % tag)
     shot("miss-%s.png" % tag)
     return False
 
 
 def step(tag):
-    LOG.write("=== %s alive=%s crash=%s\n" % (tag, alive(), crash_seen()))
-    LOG.flush()
+    pid = alive()
+    crash = sh("adb logcat -d -t 300 | grep -c 'FATAL EXCEPTION'").strip()
+    log("=== %s  pid=%s  fatal-lines=%s" % (tag, pid or "DEAD", crash))
+    return pid
 
 
 sh("adb wait-for-device")
-sh("adb shell settings put global window_animation_scale 0")
-sh("adb shell settings put global transition_animation_scale 0")
-sh("adb shell settings put global animator_duration_scale 0")
-print(sh("adb install -r " + APK))
-print(sh("adb shell appops set %s SYSTEM_ALERT_WINDOW allow" % PKG))
-sh("adb shell pm grant %s android.permission.POST_NOTIFICATIONS" % PKG)
+for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+    sh("adb shell settings put global %s 0" % s)
+sh("adb install -r " + APK)
+sh("adb shell appops set %s SYSTEM_ALERT_WINDOW allow" % PKG)
 sh("adb shell settings put secure enabled_accessibility_services %s/%s.BridgeA11yService"
    % (PKG, PKG))
 sh("adb shell settings put secure accessibility_enabled 1")
 sh("adb logcat -c")
+log("device: " + sh("adb shell getprop ro.build.version.release").strip()
+    + " / api " + sh("adb shell getprop ro.build.version.sdk").strip()
+    + " / " + sh("adb shell wm size").strip())
 step("installed")
 
-# 1. main screen
 sh("adb shell am start -W -n %s/.MainActivity" % PKG)
 time.sleep(3)
 shot("01-main.png")
 step("main-open")
 
-# 2. the report screen (this used to crash the app)
-tap(["تقرير فحص"], "open-report")
-shot("02-report.png")
+# 1. the report screen, then the crash log button inside it (this used to crash the app)
+tap(["تقرير فحص"], "02-report")
 step("report-open")
-tap(["سجل الأعطال"], "crash-log")
-shot("03-crash-log.png")
+tap(["سجل الأعطال"], "03-crash-log")
 step("crash-log-open")
-tap(["رجوع"], "report-back")
+tap(["رجوع"], "04-report-back")
 step("report-back")
 
-# 3. a region, so the panel has something to show
-tap(["أضف منطقة"], "add-region")
-shot("04-region.png")
-tap(["حفظ"], "save-region")
-shot("05-main-with-region.png")
+# 2. a region, so the panel has a rectangle to show
+tap(["أضف منطقة"], "05-add-region")
+step("region-screen")
+tap(["حفظ"], "06-save-region")
 step("region-saved")
 
-# 4. start the panel (the crash he reports)
-tap(["تشغيل اللوحة"], "start-panel")
-shot("06-disclosure.png")
-tap(["موافق"], "consent")
-shot("07-projection-ask.png")
-tap(["Start now", "ابدأ الآن", "بدء الآن", "السماح", "Allow"], "projection-ok")
+# 3. start the panel (the crash he reports)
+tap(["تشغيل اللوحة"], "07-start-panel")
+step("disclosure")
+tap(["موافق"], "08-consent")
+step("consent")
+tap(["Start now", "ابدأ الآن", "بدء الآن", "السماح", "Allow", "متابعة"], "09-projection-ok")
 time.sleep(3)
-shot("08-panel.png")
+shot("10-panel.png")
 step("panel-started")
 
-# 5. press X, then Home
-tap(["\u2715"], "panel-x")
-shot("09-after-x.png")
+# 4. X, then Home
+tap(["\u2715"], "11-panel-x")
 step("after-x")
 sh("adb shell input keyevent KEYCODE_HOME")
 time.sleep(3)
-shot("10-home.png")
+shot("12-home.png")
 step("home")
 
-# 6. back to the app: the crash log screen again, now that something may have gone wrong
+# 5. back into the app and straight to the report screen again
 sh("adb shell am start -W -n %s/.MainActivity" % PKG)
 time.sleep(2)
-shot("11-main-again.png")
-tap(["تقرير فحص"], "open-report-2")
-shot("12-report-again.png")
+shot("13-main-again.png")
+tap(["تقرير فحص"], "14-report-again")
 step("report-again")
 
 sh("adb logcat -d > " + os.path.join(OUT, "logcat.txt"))
 sh("adb shell dumpsys window windows > " + os.path.join(OUT, "windows.txt"))
 sh("adb shell dumpsys activity services %s > %s" % (PKG, os.path.join(OUT, "services.txt")))
+log("MISSED STEPS: " + (", ".join(FAILS) if FAILS else "none"))
 step("done")
 LOG.close()
-print("driver finished")
+print("driver finished, missed: %s" % (FAILS,))
