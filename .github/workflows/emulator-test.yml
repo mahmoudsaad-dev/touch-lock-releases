@@ -1,0 +1,65 @@
+name: emulator-test
+
+# Runs the shipped test build on a real Android runtime, not the JVM.
+# Started by hand only (workflow_dispatch). It does not build anything: it installs the
+# apk from a release in this repo and drives the phone's own UI.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: release tag that holds the apk
+        default: bridge-1.6-test
+        required: true
+      apk:
+        description: asset file name
+        default: TouchBridge-1.6-test.apk
+        required: true
+      api:
+        description: emulator api level
+        default: "30"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "NO KVM ON THIS RUNNER"
+
+      - name: Fetch the apk from the release
+        run: |
+          mkdir -p out
+          curl -sSL -o out/tb.apk "https://github.com/mahmoudsaad-dev/touch-lock-releases/releases/download/${{ inputs.tag }}/${{ inputs.apk }}"
+          ls -l out/tb.apk
+          sha256sum out/tb.apk
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Drive the app on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api }}
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: python3 ci/emu_drive.py out/tb.apk artifacts
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-evidence
+          path: artifacts/
+          if-no-files-found: warn
