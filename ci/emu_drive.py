@@ -172,6 +172,9 @@ try:
         W, H = int(m.group(1)), int(m.group(2))
     log("screen: %dx%d" % (W, H))
 
+    sh("adb root")
+    time.sleep(3)
+    sh("adb wait-for-device")
     sh("adb install -r " + APK)
     sh("adb shell appops set %s SYSTEM_ALERT_WINDOW allow" % PKG)
     sh("adb shell settings put secure enabled_accessibility_services %s/%s.BridgeA11yService"
@@ -193,11 +196,18 @@ try:
     tap(["رجوع"], "04-report-back")
     step("report-back")
 
-    # 2. a region, so the panel has a rectangle to show
-    tap(["أضف منطقة"], "05-add-region")
+    # 2. a region, so the panel has a rectangle to show.
+    # Hitting the row on this tiny emulator screen is unreliable, so the region screen is
+    # opened directly (adb root is allowed on this image) and saved with its own button.
+    sh("adb shell am start -W -n %s/.RegionActivity" % PKG)
+    time.sleep(2)
+    shot("05-region.png")
     step("region-screen")
     tap(["حفظ"], "06-save-region")
     step("region-saved")
+    sh("adb shell am start -W -n %s/.MainActivity" % PKG)
+    time.sleep(2)
+    shot("06b-main-with-region.png")
 
     # 3. start the panel (the crash he reports)
     tap(["تشغيل اللوحة"], "07-start-panel")
