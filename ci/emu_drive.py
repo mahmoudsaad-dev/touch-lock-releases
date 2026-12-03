@@ -92,7 +92,14 @@ def find(ns, wants):
     return None
 
 
-def tap(wants, tag, scrolls=4):
+def top():
+    for _ in range(3):
+        sh("adb shell input swipe 160 200 160 560 200")
+        time.sleep(0.5)
+
+
+def tap(wants, tag, scrolls=8):
+    top()
     for attempt in range(scrolls + 1):
         ns = nodes()
         n = find(ns, wants)
@@ -105,9 +112,9 @@ def tap(wants, tag, scrolls=4):
             return True
         if attempt == 0:
             show(ns, "miss-" + tag)
-        # the target may be below the fold: scroll and look again
-        sh("adb shell input swipe 160 520 160 200 300")
-        time.sleep(1.2)
+        # walk down the page looking for it
+        sh("adb shell input swipe 160 520 160 260 300")
+        time.sleep(1.0)
     FAILS.append(tag)
     log("MISS %s" % tag)
     shot("miss-%s.png" % tag)
@@ -165,7 +172,17 @@ shot("10-panel.png")
 step("panel-started")
 
 # 4. X, then Home
-tap(["\u2715"], "11-panel-x")
+ns = nodes()
+show(ns, "panel-nodes")
+frame = re.search(r"touchbridge[^\n]*\n(?:.*\n){0,12}?.*?mFrame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
+                  sh("adb shell dumpsys window windows | grep -A12 touchbridge"))
+log("panel frame match: %s" % (frame.groups() if frame else "none"))
+if not tap(["\u2715"], "11-panel-x") and frame:
+    l, t, r, b = map(int, frame.groups())
+    log("falling back to a tap on the panel's top-right corner")
+    sh("adb shell input tap %d %d" % (r - 30, t + 30))
+    time.sleep(2.0)
+    shot("11-panel-x-frame.png")
 step("after-x")
 sh("adb shell input keyevent KEYCODE_HOME")
 time.sleep(3)
