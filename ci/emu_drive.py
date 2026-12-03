@@ -89,9 +89,9 @@ def show(ns, tag):
 
 def find(ns, wants):
     for n in ns:
-        t = n["text"] + " " + n["desc"]
+        t = (n["text"] + " " + n["desc"]).lower()
         for w in wants:
-            if w in t and n["area"] > 0:
+            if w.lower() in t and n["area"] > 0:
                 return n
     return None
 
@@ -223,7 +223,10 @@ try:
     ns = nodes()
     show(ns, "panel-nodes")
     frame = re.search(r"mFrame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
-                      sh("adb shell dumpsys window windows | grep -B4 -A18 touchbridge"))
+                      sh("adb shell dumpsys window windows | grep -B14 -A6 APPLICATION_OVERLAY"))
+    if not frame:
+        frame = re.search(r"mFrame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
+                          sh("adb shell dumpsys window windows | grep -A18 touchbridge"))
     log("panel frame match: %s" % (frame.groups() if frame else "none",))
     if not tap(["\u2715"], "11-panel-x") and frame:
         l, t, r, b = map(int, frame.groups())
