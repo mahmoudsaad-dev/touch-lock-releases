@@ -88,6 +88,7 @@ public class StrictLockActivity extends Activity {
 
             @Override
             public boolean onTouchEvent(MotionEvent event) {
+                cornerTouch(event, getWidth());
                 return true;
             }
         };
@@ -158,6 +159,28 @@ public class StrictLockActivity extends Activity {
     }
 
     private boolean pinReported;
+
+    private final Runnable cornerHeld = new Runnable() {
+        @Override
+        public void run() {
+            Strict.unlockNow(StrictLockActivity.this);
+        }
+    };
+
+    /** Instant lock only: hold the top right corner 3 seconds to open. */
+    private void cornerTouch(MotionEvent e, int width) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            float zone = 120 * getResources().getDisplayMetrics().density;
+            if (Strict.volumeMode(this) && e.getX() >= width - zone && e.getY() <= zone * 1.4f) {
+                handler.removeCallbacks(cornerHeld);
+                handler.postDelayed(cornerHeld, 3000L);
+            }
+        } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL
+                || a == MotionEvent.ACTION_POINTER_DOWN) {
+            handler.removeCallbacks(cornerHeld);
+        }
+    }
 
     /** Once Android pinned this screen, remember it and bring the overlay back. */
     private void notePinned() {
@@ -250,6 +273,7 @@ public class StrictLockActivity extends Activity {
     }
 
     private void release() {
+        handler.removeCallbacks(cornerHeld);
         handler.removeCallbacks(tick);
         handler.removeCallbacks(relaunch);
         if (inLockTask()) {

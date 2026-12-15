@@ -5,7 +5,6 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.graphics.Color;
 import android.net.Uri;
 import android.provider.Settings;
 import android.text.InputType;
@@ -38,6 +37,7 @@ final class StrictPage {
     private boolean waitingPin;
     private TextView instantInfo;
     private TextView unlockCount;
+    private LinearLayout box;
 
     StrictPage(Activity a, LinearLayout root) {
         this.a = a;
@@ -48,33 +48,60 @@ final class StrictPage {
         return (int) (v * a.getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    /** Starts a new rounded card with a title; the helpers below add into it. */
+    private void section(String title) {
+        box = Ui.card(a);
+        box.addView(Ui.text(a, title, 18, Ui.TEXT, true));
+        root.addView(box, Ui.full(a, 12));
+    }
+
     private TextView plain(String t, int sp, int color) {
-        TextView tv = new TextView(a);
-        tv.setText(t);
-        tv.setTextSize(sp);
-        tv.setTextColor(color);
-        tv.setPadding(0, dp(6), 0, dp(6));
-        root.addView(tv);
+        TextView tv = Ui.text(a, t, sp, color, false);
+        tv.setPadding(0, dp(8), 0, 0);
+        box.addView(tv);
         return tv;
     }
 
-    private Button button(String t, View.OnClickListener l) {
-        Button b = new Button(a);
-        b.setAllCaps(false);
-        b.setText(t);
-        b.setOnClickListener(l);
-        root.addView(b);
+    private Button button(String t, boolean primary, View.OnClickListener l) {
+        Button b = Ui.button(a, t, primary, l);
+        box.addView(b, Ui.full(a, 10));
         return b;
     }
 
+    private Switch toggle(String label, final String key) {
+        Switch sw = new Switch(a);
+        Ui.styleSwitch(sw);
+        sw.setText(label);
+        sw.setChecked(Prefs.b(a, key, true));
+        sw.setPadding(0, dp(12), 0, 0);
+        sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton v, boolean on) {
+                Prefs.setB(a, key, on);
+            }
+        });
+        box.addView(sw);
+        return sw;
+    }
+
     private EditText number(String label, int value) {
-        plain(label, 15, Color.WHITE);
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, 0);
+        row.addView(Ui.text(a, label, 15, Ui.TEXT, false),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         EditText e = new EditText(a);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
         e.setText(String.valueOf(value));
-        e.setTextColor(Color.WHITE);
+        e.setTextColor(Ui.TEXT);
+        e.setTextSize(18);
+        e.setGravity(android.view.Gravity.CENTER);
         e.setSelectAllOnFocus(true);
-        root.addView(e);
+        e.setBackground(Ui.round(a, Ui.CARD_2, 12));
+        e.setPadding(dp(8), dp(8), dp(8), dp(8));
+        row.addView(e, new LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT));
+        box.addView(row);
         return e;
     }
 
@@ -91,17 +118,14 @@ final class StrictPage {
 
     /** A row with a label, the number, and − / + buttons that save to prefs. */
     private TextView stepper(String label, final String key, final int def, final int min) {
-        plain(label, 15, Color.WHITE);
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        final TextView value = new TextView(a);
-        value.setTextSize(20);
-        value.setTextColor(Color.WHITE);
-        value.setPadding(dp(16), 0, dp(16), 0);
-        Button minus = new Button(a);
-        minus.setText("−");
-        Button plus = new Button(a);
-        plus.setText("+");
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, 0);
+        row.addView(Ui.text(a, label, 15, Ui.TEXT, false),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView value = Ui.text(a, "", 20, Ui.TEXT, true);
+        value.setGravity(android.view.Gravity.CENTER);
         View.OnClickListener l = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -115,82 +139,55 @@ final class StrictPage {
                 refresh();
             }
         };
-        plus.setId(1);
+        TextView minus = round("−", l);
         minus.setId(2);
-        minus.setOnClickListener(l);
-        plus.setOnClickListener(l);
-        row.addView(minus);
-        row.addView(value);
-        row.addView(plus);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        root.addView(row);
+        minus.setContentDescription("أقل");
+        TextView plus = round("+", l);
+        plus.setId(1);
+        plus.setContentDescription("أكتر");
+        row.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        row.addView(value, new LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT));
+        row.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        box.addView(row);
         return value;
     }
 
+    private TextView round(String t, View.OnClickListener l) {
+        TextView b = Ui.text(a, t, 22, Ui.TEXT, true);
+        b.setGravity(android.view.Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable g = Ui.round(a, Ui.CARD_2, 22);
+        g.setStroke(dp(1), Ui.LINE);
+        b.setBackground(g);
+        b.setOnClickListener(l);
+        return b;
+    }
+
     void build() {
-        plain("الموبايل يتقفل ومفيش أي طريقة تفتحه لحد ما المدة تخلص، "
-                + "لا الركن ولا الإشعار ولا أزرار الصوت. تقدر تخليه يبدأ فورًا أو بعد شوية.", 14, 0xFFB0B0B0);
-        delayInput = number("يبدأ بعد كام دقيقة (0 = فورًا)", Prefs.i(a, Strict.K_DELAY, 0));
+        section("قفل لمدة محددة");
+        plain("الموبايل يتقفل ومفيش أي طريقة تفتحه لحد ما المدة تخلص. "
+                + "تقدر تخليه يبدأ دلوقتي أو بعد شوية.", 14, Ui.SUB);
+        delayInput = number("يبدأ بعد كام دقيقة (0 = دلوقتي)", Prefs.i(a, Strict.K_DELAY, 0));
         minutesInput = number("يفضل مقفول كام دقيقة", Prefs.i(a, Strict.K_MINUTES, 2));
-
-        Switch dark = new Switch(a);
-        dark.setText("الشاشة تفضل سودا وبأقل إضاءة لو داس على الباور");
-        dark.setTextColor(Color.WHITE);
-        dark.setChecked(Prefs.b(a, Strict.K_DARK, true));
-        dark.setPadding(0, dp(8), 0, dp(8));
-        dark.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton v, boolean on) {
-                Prefs.setB(a, Strict.K_DARK, on);
-            }
-        });
-        root.addView(dark);
-
-        Switch pin = new Switch(a);
-        pin.setText("ثبّت الشاشة السودا (يمنع الإشعارات والهوم). أندرويد هيسألك توافق كل مرة تقفل");
-        pin.setTextColor(Color.WHITE);
-        pin.setChecked(Prefs.b(a, Strict.K_PIN, true));
-        pin.setPadding(0, dp(8), 0, dp(8));
-        pin.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton v, boolean on) {
-                Prefs.setB(a, Strict.K_PIN, on);
-            }
-        });
-        root.addView(pin);
-
-        strictState = plain("", 15, Color.WHITE);
-        strictButton = button("ابدأ القفل بالشروط", new View.OnClickListener() {
+        toggle("لو داس على الباور الشاشة تطلع سودا وبأقل إضاءة", Strict.K_DARK);
+        toggle("ثبّت الشاشة عشان الإشعارات والهوم يتقفلوا", Strict.K_PIN);
+        strictState = plain("", 15, Ui.TEXT);
+        strictButton = button("ابدأ القفل", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 onStart();
             }
         });
 
-        plain("القفل الفوري من الزرار العائم", 18, Color.WHITE);
-        instantInfo = plain("", 14, 0xFFB0B0B0);
-
-        unlockCount = stepper("عدد الضغطات عشان يفتح", Strict.K_VOL_UNLOCK_PRESSES,
+        section("القفل الأسود من الزرار العائم");
+        instantInfo = plain("", 14, Ui.SUB);
+        unlockCount = stepper("عدد ضغطات رفع الصوت عشان يفتح", Strict.K_VOL_UNLOCK_PRESSES,
                 Strict.DEFAULT_UNLOCK_PRESSES, Strict.MIN_UNLOCK_PRESSES);
-        button("رجّع العدد للأصل (٣ ضغطات)", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (Strict.scheduled(a)) {
-                    Toast.makeText(a, "مينفعش تغيّر العدد وقت القفل", Toast.LENGTH_LONG).show();
-                    return;
-                }
-                Prefs.get(a).edit()
-                        .remove(Strict.K_VOL_UNLOCK_PRESSES)
-                        .apply();
-                refresh();
-            }
-        });
 
-        plain("تجهيز القفل (مرة واحدة)", 18, Color.WHITE);
-        plain("كله من إعدادات الموبايل، من غير كمبيوتر. دوس كل زرار وفعّل الصلاحية، وارجع هنا.", 14, 0xFFB0B0B0);
+        section("تجهيز القفل (مرة واحدة)");
+        plain("دوس كل زرار وفعّل اللي بيطلبه، وارجع هنا. العلامة هتبقى ✔ لما يتفعل.", 14, Ui.SUB);
 
-        overlayState = plain("", 15, 0xFFB0B0B0);
-        button("١. الظهور فوق التطبيقات (لازم)", new View.OnClickListener() {
+        overlayState = plain("", 15, Ui.SUB);
+        button("١. الظهور فوق التطبيقات (لازم)", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 a.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -198,20 +195,19 @@ final class StrictPage {
             }
         });
 
-        batteryState = plain("", 15, 0xFFB0B0B0);
-        plain("عشان سامسونج متقفلش التطبيق في الخلفية وهو شغال.", 13, 0xFF9E9E9E);
-        plain("في القايمة اللي هتفتح: اختار \"كل التطبيقات\"، دوّر على قفل اللمس، واختار \"عدم التحسين\".", 13, 0xFF9E9E9E);
-        button("٢. استثناء من توفير البطارية (مهم)", new View.OnClickListener() {
+        batteryState = plain("", 15, Ui.SUB);
+        plain("عشان الموبايل ميقفلش التطبيق في الخلفية. اختار \"كل التطبيقات\"، دوّر على قفل اللمس، واختار \"عدم التحسين\".", 13, Ui.MUTED);
+        button("٢. استثناء من توفير البطارية", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 a.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             }
         });
 
-        pinState = plain("", 15, 0xFFB0B0B0);
-        plain("عشان الإشعارات والهوم يتقفلوا وقت القفل. شغّل \"تثبيت النوافذ\" (ممكن تلاقيه في الأمان والخصوصية ← إعدادات أمان تانية). "
-                + "ولو بعد الفتح طلب رقم سري، اقفل \"اطلب رقم سري قبل فك التثبيت\" من نفس المكان.", 13, 0xFF9E9E9E);
-        button("٣. تثبيت النوافذ (للإشعارات والهوم)", new View.OnClickListener() {
+        pinState = plain("", 15, Ui.SUB);
+        plain("عشان الإشعارات والهوم يتقفلوا. ممكن تلاقيه في الأمان والخصوصية ← إعدادات أمان تانية. "
+                + "ولو بعد الفتح طلب رقم سري، اقفل \"اطلب رقم سري قبل فك التثبيت\" من نفس المكان.", 13, Ui.MUTED);
+        button("٣. تثبيت النوافذ", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 waitingPin = true;
@@ -261,8 +257,7 @@ final class StrictPage {
     }
 
     private void mark(TextView tv, boolean ok, String name) {
-        tv.setText((ok ? "✔ " : "✘ ") + name + (ok ? ": مفعّل" : ": مش مفعّل"));
-        tv.setTextColor(ok ? 0xFF7CD992 : 0xFFFFB74D);
+        Ui.status(tv, ok, name + ": مفعّل", name + ": مش مفعّل");
     }
 
     private void onStart() {
@@ -332,6 +327,7 @@ final class StrictPage {
         if (strictButton == null) {
             return;
         }
+        strictState.setVisibility(View.VISIBLE);
         if (Strict.pending(a)) {
             strictState.setText("⏳ القفل هيبدأ الساعة " + Strict.clock(a, Strict.startWall(a))
                     + " ويفضل لحد " + Strict.clock(a, Strict.untilWall(a)));
@@ -343,13 +339,14 @@ final class StrictPage {
             strictButton.setText("مقفول");
         } else {
             strictState.setText("");
-            strictButton.setText("ابدأ القفل بالشروط");
+            strictState.setVisibility(View.GONE);
+            strictButton.setText("ابدأ القفل");
         }
         int unlockN = Strict.unlockPresses(a);
         unlockCount.setText(Strict.ar(unlockN));
-        instantInfo.setText("في الزرار العائم فيه زرار تالت بإطار أصفر: بيقفل الشاشة على طول من غير وقت، "
-                + "ومش بيتفتح غير لما تدوس رفع الصوت " + Strict.ar(unlockN) + " مرات ورا بعض. "
-                + "لو الشاشة طافية دوس باور الأول، الشاشة هتطلع سودا، وبعدها اضغط رفع الصوت.");
+        instantInfo.setText("بيقفل على طول من غير وقت، ويتفتح لما تدوس رفع الصوت "
+                + Strict.ar(unlockN) + " مرات ورا بعض، أو تضغط ٣ ثواني على الركن اللي فوق يمين. "
+                + "لو الشاشة طافية دوس باور الأول وبعدين افتح.");
         delayInput.setEnabled(!Strict.scheduled(a));
         minutesInput.setEnabled(!Strict.scheduled(a));
 

@@ -78,7 +78,7 @@ public final class Strict {
 
     /** "دوس رفع الصوت ٣ مرات ورا بعض عشان تفتح" with the current count. */
     public static String unlockHint(Context c) {
-        return "دوس رفع الصوت " + ar(unlockPresses(c)) + " مرات ورا بعض عشان تفتح";
+        return "دوس رفع الصوت " + ar(unlockPresses(c)) + " مرات ورا بعض، أو اضغط ٣ ثواني على الركن اللي فوق يمين عشان تفتح";
     }
 
     private Strict() {
@@ -243,8 +243,23 @@ public final class Strict {
             return false;
         }
         volumeCount = 0;
+        return unlockNow(c);
+    }
+
+    /**
+     * Opens the instant lock (volume presses or the 3-second hold on the top
+     * right corner). The timed lock can't be opened this way.
+     */
+    public static synchronized boolean unlockNow(Context c) {
+        if (!active(c) || !volumeMode(c)) {
+            return false;
+        }
+        volumeCount = 0;
         clear(c);
-        c.startService(new Intent(c, StrictService.class).setAction(StrictService.ACTION_CHECK));
+        try {
+            c.startService(new Intent(c, StrictService.class).setAction(StrictService.ACTION_CHECK));
+        } catch (Exception ignored) {
+        }
         return true;
     }
 

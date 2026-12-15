@@ -55,9 +55,7 @@ public class AreaActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title);
         TextView sub = new TextView(this);
-        String note = bmp != null ? "اسحب المربع أو مقابضه. اللمس هيتمنع جوه المربع بس."
-                : black ? "التطبيق ده بيمنع التصوير (الصورة طلعت سودا). استخدم الإطار بدلها."
-                : "مقدرتش أصور الشاشة. استخدم الإطار بدلها.";
+        String note = "الإطار ده شكل شاشتك. اسحب المربع أو أطرافه، واللمس هيتمنع جوه المربع بس.";
         sub.setText(note);
         sub.setTextColor(0xFF9FB0CC);
         sub.setTextSize(13);

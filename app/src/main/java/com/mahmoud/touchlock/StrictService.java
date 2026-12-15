@@ -187,12 +187,14 @@ public class StrictService extends Service {
         }
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         boolean dark = Prefs.b(this, Strict.K_DARK, true);
-        // No way out: corner and two-finger unlock are off, system keys are swallowed.
+        // Timed lock: no way out. Instant lock: the 3-second hold on the top
+        // right corner opens it, like the volume presses. System keys are swallowed.
         overlay = new LockOverlayView(this, new LockOverlayView.Listener() {
             @Override
             public void onUnlockRequested() {
+                Strict.unlockNow(StrictService.this);
             }
-        }, false, false, true, dp(120), dp(44));
+        }, Strict.volumeMode(this), false, true, dp(120), dp(44));
         overlay.setBackgroundColor(Color.BLACK);
         if (!dark) {
             TextView label = new TextView(this);

@@ -34,8 +34,6 @@ public class MainActivity extends Activity {
     private View bigButton;
     private android.widget.Switch bubbleSwitch;
 
-    private static final int REQ_AREA = 77;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -61,6 +59,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Strict.unpinIfStray(this);
+        BubbleService.ensure(this);
         if (Strict.active(this)) {
             // A strict or instant lock is running: go straight back to the lock screen.
             Strict.launchActivity(this);
@@ -171,9 +170,10 @@ public class MainActivity extends Activity {
         ft.setOrientation(LinearLayout.VERTICAL);
         ft.setPadding(dp(10), 0, dp(8), 0);
         ft.addView(text("الزرار العائم", 16, Color.WHITE, true));
-        ft.addView(text("علامة في حافة الشاشة تفتح القفل بسرعة", 12, 0xFF8FA0BC, false));
+        ft.addView(text("علامة على جنب الشاشة، دوس عليها وانت بتقفل", 12, 0xFF8FA0BC, false));
         fb.addView(ft, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         bubbleSwitch = new android.widget.Switch(this);
+        Ui.styleSwitch(bubbleSwitch);
         fb.addView(bubbleSwitch);
         LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -220,13 +220,24 @@ public class MainActivity extends Activity {
 
         LinearLayout area = new LinearLayout(this);
         area.setOrientation(LinearLayout.HORIZONTAL);
-        area.setGravity(Gravity.CENTER);
+        area.setGravity(Gravity.CENTER_VERTICAL);
         area.setBackground(box(CARD, 18));
-        area.setPadding(dp(16), dp(14), dp(16), dp(14));
-        TextView areaT = text("تحديد منطقة القفل", 17, Color.WHITE, true);
-        area.addView(areaT);
-        TextView areaS = text("  اقفل جزء من الشاشة بس", 12, 0xFF8FA0BC, false);
-        area.addView(areaS);
+        area.setPadding(dp(14), dp(12), dp(14), dp(12));
+        FrameLayout areaBadge = new FrameLayout(this);
+        GradientDrawable ab = new GradientDrawable();
+        ab.setShape(GradientDrawable.OVAL);
+        ab.setColor(0xFF1E2A44);
+        areaBadge.setBackground(ab);
+        areaBadge.addView(new HomeViews.Icon(this, "band", Color.WHITE, 26),
+                new FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER));
+        area.addView(areaBadge, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout at = new LinearLayout(this);
+        at.setOrientation(LinearLayout.VERTICAL);
+        at.setPadding(dp(10), 0, dp(8), 0);
+        at.addView(text("قفل جزء من الشاشة", 16, Color.WHITE, true));
+        at.addView(text("حدد مربع، واللمس يتمنع جواه بس", 12, 0xFF8FA0BC, false));
+        area.addView(at, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        area.addView(new HomeViews.Icon(this, "chevron", 0xFF8FA0BC, 24));
         area.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -238,7 +249,6 @@ public class MainActivity extends Activity {
         ap.topMargin = dp(10);
         root.addView(area, ap);
 
-
         statusLine = text("الشاشة تفضل شغالة، واللمس يتمنع", 14, 0xFF9FB0CC, false);
         statusLine.setGravity(Gravity.CENTER);
         statusLine.setPadding(0, dp(10), 0, dp(4));
@@ -248,10 +258,10 @@ public class MainActivity extends Activity {
         TextView sec = text("الإعدادات", 18, Color.WHITE, true);
         sec.setPadding(0, dp(22), 0, dp(2));
         root.addView(sec);
-        addRow("black", 0xFF1E2A44, "الشاشة وقت القفل", "السواد والإضاءة والاهتزاز والتنبيهات", "lock");
-        addRow("corner", 0xFF1F3A2E, "طرق الفك", "إزاي تفك القفل: ضغط مطول أو وقت", "unlock");
-        addRow("bubble", 0xFF2E2547, "الزرار العائم", "علامة في حافة الشاشة تفتح ٣ زراير", "bubble");
-        addRow("blockKeys", 0xFF3A2424, "القفل بالشروط", "يقفل الموبايل مدة محددة، والتجهيز مرة واحدة", "strict");
+        addRow("black", 0xFF1E2A44, "شكل القفل", "السواد والإضاءة والاهتزاز", "lock");
+        addRow("corner", 0xFF1F3A2E, "طرق الفك", "ضغط مطول على الركن أو بإصبعين، أو وقت", "unlock");
+        addRow("bubble", 0xFF2E2547, "الزرار العائم", "قفل أسود وقفل شفاف بضغطة", "bubble");
+        addRow("blockKeys", 0xFF3A2424, "القفل بالشروط", "مدة محددة، وعدد ضغطات الفتح، والتجهيز", "strict");
         setContentView(scroll);
     }
 
@@ -337,34 +347,7 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName())));
             return;
         }
-        try {
-            android.media.projection.MediaProjectionManager mpm =
-                    (android.media.projection.MediaProjectionManager)
-                            getSystemService(MEDIA_PROJECTION_SERVICE);
-            startActivityForResult(mpm.createScreenCaptureIntent(), 77);
-        } catch (Exception e) {
-            startActivity(new Intent(this, AreaActivity.class));
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != REQ_AREA) {
-            return;
-        }
-        if (res == RESULT_OK && data != null) {
-            Toast.makeText(this, "هصور الشاشة بعد ٤ ثواني. افتح الشاشة اللي عايز تحدد عليها",
-                    Toast.LENGTH_LONG).show();
-            Intent i = new Intent(this, CaptureService.class)
-                    .putExtra(CaptureService.EXTRA_CODE, res)
-                    .putExtra(CaptureService.EXTRA_DATA, data)
-                    .putExtra(CaptureService.EXTRA_DELAY, 4000L);
-            startForegroundService(i);
-            moveTaskToBack(true);
-        } else {
-            startActivity(new Intent(this, AreaActivity.class));
-        }
+        startActivity(new Intent(this, AreaActivity.class));
     }
 
     private void setBubble(boolean on) {

@@ -108,6 +108,10 @@ public class BubbleService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (pill != null && !pill.isAttachedToWindow()) {
+            // The system took the button off the screen: put it back.
+            pill = null;
+        }
         if (pill == null) {
             showPill();
         } else if (intent != null && ACTION_ALPHA.equals(intent.getAction())) {
@@ -266,8 +270,8 @@ public class BubbleService extends Service {
                 });
             }
         } catch (Exception ex) {
+            // Keep the user's choice: the app brings the button back next time.
             pill = null;
-            Prefs.setB(this, "bubble", false);
             stopSelf();
         }
     }
@@ -368,29 +372,21 @@ public class BubbleService extends Service {
         box.setBackground(bgd);
         box.setPadding(dp(6), dp(6), dp(6), dp(6));
 
+        // Two choices: the black lock (opens with the volume presses or a
+        // 3-second hold on the top right corner) and the see-through lock.
         LockButton b1 = new LockButton(this, true);
         LockButton b2 = new LockButton(this, false);
-        LockButton b3 = new LockButton(this, true, true);
+        b1.setContentDescription("قفل بشاشة سودا، بيتفتح بضغطات رفع الصوت أو بالضغط على الركن");
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(dp(BTN), dp(BTN));
         p1.rightMargin = dp(GAP);
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(dp(BTN), dp(BTN));
-        p2.rightMargin = dp(GAP);
-        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(dp(BTN), dp(BTN));
         box.addView(b1, p1);
         box.addView(b2, p2);
-        box.addView(b3, p3);
-        b3.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closeDrawer();
-                lockInstant();
-            }
-        });
         b1.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 closeDrawer();
-                lock(true);
+                lockInstant();
             }
         });
         b2.setOnClickListener(new View.OnClickListener() {
@@ -401,7 +397,7 @@ public class BubbleService extends Service {
             }
         });
 
-        int w = dp(6) * 2 + dp(BTN) * 3 + dp(GAP) * 2;
+        int w = dp(6) * 2 + dp(BTN) * 2 + dp(GAP);
         int h = dp(6) * 2 + dp(BTN);
         drawerLp = new WindowManager.LayoutParams(
                 w, h,
@@ -439,6 +435,41 @@ public class BubbleService extends Service {
             } catch (Exception ignored) {
             }
             drawer = null;
+        }
+    }
+
+    /** Starts the floating button again if the user turned it on and it isn't showing. */
+    public static void ensure(Context c) {
+        if (!Prefs.b(c, "bubble", false) || !Settings.canDrawOverlays(c)) {
+            return;
+        }
+        Intent i = new Intent(c, BubbleService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                c.startForegroundService(i);
+            } else {
+                c.startService(i);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Swiping the app away from recents shouldn't take the button with it.
+        super.onTaskRemoved(rootIntent);
+        if (Prefs.b(this, "bubble", false)) {
+            try {
+                android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                PendingIntent pi = PendingIntent.getForegroundService(this, 13,
+                        new Intent(this, BubbleService.class),
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                if (am != null) {
+                    am.set(android.app.AlarmManager.ELAPSED_REALTIME,
+                            android.os.SystemClock.elapsedRealtime() + 1500L, pi);
+                }
+            } catch (Exception ignored) {
+            }
         }
     }
 
