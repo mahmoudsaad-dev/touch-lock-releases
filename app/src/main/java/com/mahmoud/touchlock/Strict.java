@@ -1,7 +1,5 @@
 package com.mahmoud.touchlock;
 
-import android.app.admin.DevicePolicyManager;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -37,26 +35,13 @@ public final class Strict {
     /** Instant lock: no end time, only three volume-up presses open it. */
     private static final String K_VOLUME = "strictVolumeUnlock";
 
-    /** Volume-up presses: on/off switch and the two counts the user can change. */
-    public static final String K_VOL_LOCK_ON = "volLockOn";
-    public static final String K_VOL_LOCK_PRESSES = "volLockPresses";
+    /** How many volume-up presses in a row open the instant lock (the user can change it). */
     public static final String K_VOL_UNLOCK_PRESSES = "volUnlockPresses";
-    public static final int DEFAULT_LOCK_PRESSES = 5;
     public static final int DEFAULT_UNLOCK_PRESSES = 3;
-    public static final int MIN_LOCK_PRESSES = 3;
     public static final int MIN_UNLOCK_PRESSES = 2;
     public static final int MAX_PRESSES = 10;
     private static final long[] volumePresses = new long[MAX_PRESSES];
     private static int volumeCount;
-
-    /** True when pressing volume up a number of times locks the phone at once. */
-    public static boolean volumeLockOn(Context c) {
-        return Prefs.b(c, K_VOL_LOCK_ON, true);
-    }
-
-    public static int lockPresses(Context c) {
-        return clamp(Prefs.i(c, K_VOL_LOCK_PRESSES, DEFAULT_LOCK_PRESSES), MIN_LOCK_PRESSES);
-    }
 
     public static int unlockPresses(Context c) {
         return clamp(Prefs.i(c, K_VOL_UNLOCK_PRESSES, DEFAULT_UNLOCK_PRESSES), MIN_UNLOCK_PRESSES);
@@ -90,46 +75,6 @@ public final class Strict {
         return "دوس رفع الصوت " + ar(unlockPresses(c)) + " مرات ورا بعض عشان تفتح";
     }
 
-    /**
-     * Counts volume-up presses while nothing is locked. When the count the
-     * user set is reached in time, the instant lock starts. The key is never
-     * swallowed here, so the volume still changes as usual.
-     */
-    public static synchronized boolean countLockPress(Context c, android.view.KeyEvent event) {
-        if (!volumeLockOn(c) || scheduled(c)) {
-            volumeCount = 0;
-            return false;
-        }
-        boolean down = event.getAction() == android.view.KeyEvent.ACTION_DOWN;
-        if (!down) {
-            return false;
-        }
-        if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_VOLUME_UP) {
-            volumeCount = 0;
-            return false;
-        }
-        if (event.getRepeatCount() != 0) {
-            return false;
-        }
-        int need = lockPresses(c);
-        long now = SystemClock.uptimeMillis();
-        if (volumeCount > 0 && now - volumePresses[0] > windowMs(need)) {
-            volumeCount = 0;
-        }
-        volumePresses[volumeCount++] = now;
-        if (volumeCount < need) {
-            return false;
-        }
-        volumeCount = 0;
-        if (!Settings.canDrawOverlays(c)) {
-            android.widget.Toast.makeText(c, "القفل محتاج إذن الظهور فوق التطبيقات",
-                    android.widget.Toast.LENGTH_LONG).show();
-            return false;
-        }
-        lockNowUntilVolume(c);
-        return true;
-    }
-
     private Strict() {
     }
 
@@ -154,7 +99,7 @@ public final class Strict {
     }
 
     /**
-     * Instant lock (floating button or volume-up presses): starts now, has no
+     * Instant lock from the floating button: starts now, has no
      * end time, and only opens with the set number of volume-up presses in a
      * row (three by default), or a restart.
      */
@@ -283,60 +228,6 @@ public final class Strict {
 
     public static String clock(Context c, long wall) {
         return android.text.format.DateFormat.getTimeFormat(c).format(new Date(wall));
-    }
-
-    public static ComponentName admin(Context c) {
-        return new ComponentName(c, AdminReceiver.class);
-    }
-
-    private static DevicePolicyManager dpm(Context c) {
-        return (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
-    }
-
-    public static boolean isOwner(Context c) {
-        DevicePolicyManager dpm = dpm(c);
-        return dpm != null && dpm.isDeviceOwnerApp(c.getPackageName());
-    }
-
-    public static boolean isAdmin(Context c) {
-        DevicePolicyManager dpm = dpm(c);
-        return dpm != null && dpm.isAdminActive(admin(c));
-    }
-
-    /** Device Owner only: let our lock screen use full lock task mode. */
-    public static void preparePolicies(Context c) {
-        if (!isOwner(c)) {
-            return;
-        }
-        DevicePolicyManager dpm = dpm(c);
-        try {
-            dpm.setLockTaskPackages(admin(c), new String[]{c.getPackageName()});
-            if (Build.VERSION.SDK_INT >= 28) {
-                // No home, no recents, no notifications, no power menu, no keyguard.
-                dpm.setLockTaskFeatures(admin(c), DevicePolicyManager.LOCK_TASK_FEATURE_NONE);
-            }
-        } catch (SecurityException ignored) {
-        }
-    }
-
-    /** True when the app can turn the screen off by itself. */
-    public static boolean canTurnScreenOff(Context c) {
-        return isAdmin(c) || (LockAccessibilityService.running() && Build.VERSION.SDK_INT >= 28);
-    }
-
-    /**
-     * Turns the screen off right away: with device admin if it is on,
-     * otherwise with the accessibility service (Android 9+).
-     */
-    public static void screenOff(Context c) {
-        if (isAdmin(c)) {
-            try {
-                dpm(c).lockNow();
-                return;
-            } catch (SecurityException ignored) {
-            }
-        }
-        LockAccessibilityService.lockScreen();
     }
 
     public static boolean ignoringBattery(Context c) {

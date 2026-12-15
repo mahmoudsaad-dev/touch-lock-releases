@@ -1,7 +1,6 @@
 package com.mahmoud.touchlock;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -23,8 +22,7 @@ import android.widget.TextView;
 /**
  * The black screen shown during the strict lock. It shows above the system
  * lock screen, so pressing power wakes the phone to pure black at the lowest
- * brightness. With Device Owner it also pins itself (lock task mode): no home,
- * no recents, no notifications, no power menu until the time is up.
+ * brightness. If the home key takes the user out, it comes straight back.
  */
 public class StrictLockActivity extends Activity {
 
@@ -120,13 +118,6 @@ public class StrictLockActivity extends Activity {
             return;
         }
         hideBars();
-        if (Strict.isOwner(this) && !inLockTask()) {
-            Strict.preparePolicies(this);
-            try {
-                startLockTask();
-            } catch (Exception ignored) {
-            }
-        }
         handler.removeCallbacks(tick);
         handler.post(tick);
     }
@@ -140,7 +131,7 @@ public class StrictLockActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
-        // Without Device Owner, the home key can still take the user out.
+        // The home key can still take the user out.
         // Come straight back while the lock runs (not when the screen just went off).
         if (!isFinishing() && Strict.active(this)) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -173,8 +164,8 @@ public class StrictLockActivity extends Activity {
             return true;
         }
         if (Strict.handleVolumeKey(this, event)) {
-            // Instant lock with the accessibility service off: the key reaches
-            // us only while this black screen is on top and the screen is on.
+            // Instant lock: the key reaches us while this black screen is on
+            // top and the screen is on.
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -199,20 +190,9 @@ public class StrictLockActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
     }
 
-    private boolean inLockTask() {
-        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-        return am != null && am.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
-    }
-
     private void release() {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(relaunch);
-        if (inLockTask()) {
-            try {
-                stopLockTask();
-            } catch (Exception ignored) {
-            }
-        }
         if (!isFinishing()) {
             finish();
         }

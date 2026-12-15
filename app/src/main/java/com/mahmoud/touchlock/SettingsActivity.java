@@ -29,7 +29,6 @@ public class SettingsActivity extends Activity {
     private Button autoButton;
     private Button alphaButton;
     private TextView overlayState;
-    private TextView a11yState;
     private StrictPage strictPage;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable strictTick = new Runnable() {
@@ -83,8 +82,8 @@ public class SettingsActivity extends Activity {
             head("الأذونات والتشغيل");
             permPage();
         } else {
-            head("الاختصارات");
-            row("volumeShortcut", "اختصار أزرار الصوت", "رفع + خفض الصوت ١.٥ ثانية يقفل ويفك (محتاج خدمة سهولة الوصول).", true);
+            head("الأذونات والتشغيل");
+            permPage();
         }
         setContentView(scroll);
     }
@@ -101,12 +100,6 @@ public class SettingsActivity extends Activity {
             overlayState.setText(ok ? "✔ إذن الظهور فوق التطبيقات: ممنوح"
                     : "✘ إذن الظهور فوق التطبيقات: غير ممنوح (مطلوب للقفل)");
             overlayState.setTextColor(ok ? 0xFF7CD992 : 0xFFFF8A80);
-            String en = Settings.Secure.getString(getContentResolver(),
-                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            boolean a = en != null && en.toLowerCase().contains(getPackageName().toLowerCase());
-            a11yState.setText(a ? "✔ خدمة سهولة الوصول: مفعّلة"
-                    : "✘ خدمة سهولة الوصول: غير مفعّلة (اختيارية)");
-            a11yState.setTextColor(a ? 0xFF7CD992 : 0xFFFFB74D);
         }
         if (autoButton != null) {
             int m = Prefs.i(this, "autoMinutes", 0);
@@ -282,22 +275,10 @@ public class SettingsActivity extends Activity {
             }
         });
         root.addView(b1);
-        a11yState = plain("", 15, 0xFFB0B0B0);
-        Button b2 = new Button(this);
-        b2.setAllCaps(false);
-        b2.setText("خدمة سهولة الوصول (اختصار الصوت ومنع أزرار النظام)");
-        b2.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
-        root.addView(b2);
         plain("طرق التفعيل", 18, Color.WHITE);
         plain("• العلامة اللي في حافة الشاشة (من قسم الزرار العائم).\n"
                 + "• بلاطة في القائمة السريعة (اسحب الإشعارات ← عدّل ← اسحب \"قفل اللمس\").\n"
-                + "• زرار في الإشعار.\n"
-                + "• اختصار أزرار الصوت لو فعّلت خدمة سهولة الوصول.", 14, 0xFFB0B0B0);
+                + "• زرار في الإشعار.", 14, 0xFFB0B0B0);
         plain("ملاحظات", 18, Color.WHITE);
         plain("• زرار الباور مش ممكن أي تطبيق يلقطه، أندرويد بيعالجه قبل التطبيقات.\n"
                 + "• العلامة بتظهر فوق التطبيقات والإعدادات، لكن أندرويد بيخفي الطبقات في شاشات "

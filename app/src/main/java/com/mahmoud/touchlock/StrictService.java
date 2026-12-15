@@ -56,33 +56,15 @@ public class StrictService extends Service {
         }
     };
 
-    private final Runnable screenOffRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (Strict.active(StrictService.this) && Prefs.b(StrictService.this, Strict.K_DARK, true)) {
-                Strict.screenOff(StrictService.this);
-            }
-        }
-    };
-
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             update();
             if (Intent.ACTION_SCREEN_ON.equals(intent.getAction()) && Strict.active(context)) {
                 // Power was pressed (or something woke the screen): show our
-                // black screen on top and switch the screen straight off again.
+                // black screen on top. It stays black at the lowest brightness
+                // until the phone's own screen timeout turns it off.
                 Strict.launchActivity(context);
-                if (Prefs.b(context, Strict.K_DARK, true)) {
-                    if (Strict.volumeMode(context)) {
-                        // Instant lock: keep the black screen up a few seconds,
-                        // so there is time for the three volume-up presses.
-                        handler.removeCallbacks(screenOffRunnable);
-                        handler.postDelayed(screenOffRunnable, Strict.unlockWindowMs(context) + 1000L);
-                    } else {
-                        Strict.screenOff(context);
-                    }
-                }
             }
         }
     };
@@ -140,22 +122,15 @@ public class StrictService extends Service {
 
     private void engage() {
         engaged = true;
-        Strict.preparePolicies(this);
         showOverlay();
         Strict.launchActivity(this);
         vibrate();
-        if (Prefs.b(this, Strict.K_DARK, true)) {
-            // Give the black screen a moment to come up, then switch the screen off.
-            handler.removeCallbacks(screenOffRunnable);
-            handler.postDelayed(screenOffRunnable, 1200L);
-        }
     }
 
     private void end() {
         boolean wasEngaged = engaged;
         engaged = false;
         handler.removeCallbacks(tick);
-        handler.removeCallbacks(screenOffRunnable);
         removeOverlay();
         Strict.clear(this);
         sendBroadcast(new Intent(ACTION_ENDED).setPackage(getPackageName()));
@@ -179,10 +154,7 @@ public class StrictService extends Service {
     }
 
     private void showOverlay() {
-        // With Device Owner, lock task mode already blocks everything, and an
-        // overlay on top would take focus from the black screen. The overlay is
-        // only the fallback for phones where the app is not Device Owner.
-        if (overlay != null || Strict.isOwner(this) || !Settings.canDrawOverlays(this)) {
+        if (overlay != null || !Settings.canDrawOverlays(this)) {
             return;
         }
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
@@ -239,7 +211,6 @@ public class StrictService extends Service {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(tick);
-        handler.removeCallbacks(screenOffRunnable);
         removeOverlay();
         if (receiverOn) {
             try {

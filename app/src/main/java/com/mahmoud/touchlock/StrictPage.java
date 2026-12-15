@@ -2,7 +2,6 @@ package com.mahmoud.touchlock;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.admin.DevicePolicyManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -20,8 +19,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * The "القفل بالشروط" settings page: start a timed strict lock, and the one-time
- * setup checklist (all from the phone's settings, no computer needed).
+ * The "القفل بالشروط" settings page: start a timed strict lock, the instant
+ * lock's unlock count, and the one-time setup checklist (overlay and battery).
  */
 final class StrictPage {
 
@@ -32,14 +31,8 @@ final class StrictPage {
     private TextView strictState;
     private Button strictButton;
     private TextView overlayState;
-    private TextView a11yState;
     private TextView batteryState;
-    private TextView adminState;
-    private Button adminButton;
-    private Button removeAdminButton;
-    private TextView ownerState;
     private TextView instantInfo;
-    private TextView lockCount;
     private TextView unlockCount;
 
     StrictPage(Activity a, LinearLayout root) {
@@ -137,7 +130,7 @@ final class StrictPage {
         minutesInput = number("يفضل مقفول كام دقيقة", Prefs.i(a, Strict.K_MINUTES, 2));
 
         Switch dark = new Switch(a);
-        dark.setText("الشاشة متنورش لو داس على الباور (سودا وبأقل إضاءة وتطفي تاني)");
+        dark.setText("الشاشة تفضل سودا وبأقل إضاءة لو داس على الباور");
         dark.setTextColor(Color.WHITE);
         dark.setChecked(Prefs.b(a, Strict.K_DARK, true));
         dark.setPadding(0, dp(8), 0, dp(8));
@@ -157,28 +150,12 @@ final class StrictPage {
             }
         });
 
-        plain("القفل الفوري بأزرار الصوت", 18, Color.WHITE);
+        plain("القفل الفوري من الزرار العائم", 18, Color.WHITE);
         instantInfo = plain("", 14, 0xFFB0B0B0);
 
-        Switch volLock = new Switch(a);
-        volLock.setText("اقفل بالضغط على رفع الصوت كذا مرة ورا بعض (من أي مكان)");
-        volLock.setTextColor(Color.WHITE);
-        volLock.setChecked(Strict.volumeLockOn(a));
-        volLock.setPadding(0, dp(8), 0, dp(8));
-        volLock.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton v, boolean on) {
-                Prefs.setB(a, Strict.K_VOL_LOCK_ON, on);
-                refresh();
-            }
-        });
-        root.addView(volLock);
-
-        lockCount = stepper("عدد الضغطات عشان يقفل", Strict.K_VOL_LOCK_PRESSES,
-                Strict.DEFAULT_LOCK_PRESSES, Strict.MIN_LOCK_PRESSES);
         unlockCount = stepper("عدد الضغطات عشان يفتح", Strict.K_VOL_UNLOCK_PRESSES,
                 Strict.DEFAULT_UNLOCK_PRESSES, Strict.MIN_UNLOCK_PRESSES);
-        button("رجّع العدد للأصل (٥ يقفل، ٣ يفتح)", new View.OnClickListener() {
+        button("رجّع العدد للأصل (٣ ضغطات)", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 if (Strict.scheduled(a)) {
@@ -186,7 +163,6 @@ final class StrictPage {
                     return;
                 }
                 Prefs.get(a).edit()
-                        .remove(Strict.K_VOL_LOCK_PRESSES)
                         .remove(Strict.K_VOL_UNLOCK_PRESSES)
                         .apply();
                 refresh();
@@ -205,56 +181,17 @@ final class StrictPage {
             }
         });
 
-        a11yState = plain("", 15, 0xFFB0B0B0);
-        plain("بتمنع الهوم والإشعارات والإعدادات وقت القفل، وبتطفي الشاشة لو صحيت، وبتقرا رفع الصوت للقفل الفوري. "
-                + "في الإعدادات: التطبيقات المثبتة ← قفل اللمس ← شغّلها. "
-                + "لو الزرار رمادي: معلومات التطبيق ← ⋮ فوق ← السماح بالإعدادات المقيدة، وارجع جرّب تاني.", 13, 0xFF9E9E9E);
-        button("٢. خدمة سهولة الوصول (مهمة)", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        });
-
         batteryState = plain("", 15, 0xFFB0B0B0);
         plain("عشان سامسونج متقفلش التطبيق في الخلفية وهو شغال.", 13, 0xFF9E9E9E);
-        button("٣. استثناء من توفير البطارية (مهم)", new View.OnClickListener() {
+        plain("في القايمة اللي هتفتح: اختار \"كل التطبيقات\"، دوّر على قفل اللمس، واختار \"عدم التحسين\".", 13, 0xFF9E9E9E);
+        button("٢. استثناء من توفير البطارية (مهم)", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                try {
-                    a.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                            Uri.parse("package:" + a.getPackageName())));
-                } catch (Exception e) {
-                    a.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-                }
+                a.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             }
         });
 
-        adminState = plain("", 15, 0xFFB0B0B0);
-        plain("اختياري: طريقة تانية لإطفاء الشاشة. وهي مفعّلة لازم تشيلها الأول قبل ما تمسح التطبيق.", 13, 0xFF9E9E9E);
-        adminButton = button("٤. مدير الجهاز (اختياري)", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                a.startActivity(new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, Strict.admin(a))
-                        .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                                "عشان القفل يقدر يطفي الشاشة على طول لو حد داس على الباور."));
-            }
-        });
-        removeAdminButton = button("", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                removeAdmin();
-            }
-        });
-        ownerState = plain("", 13, 0xFF9E9E9E);
         refresh();
-    }
-
-    private static boolean accessibilityOn(Context c) {
-        String en = Settings.Secure.getString(c.getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return en != null && en.toLowerCase().contains(c.getPackageName().toLowerCase());
     }
 
     private void mark(TextView tv, boolean ok, String name) {
@@ -286,12 +223,9 @@ final class StrictPage {
         StringBuilder msg = new StringBuilder();
         msg.append(delay == 0 ? "الموبايل هيتقفل دلوقتي" : "الموبايل هيتقفل بعد " + delay + " دقيقة")
                 .append(" لمدة ").append(minutes).append(" دقيقة، ومش هتقدر تفتحه قبل ما المدة تخلص.");
-        if (!Strict.isOwner(a) && !accessibilityOn(a)) {
-            msg.append("\n\nخدمة سهولة الوصول مش مفعّلة، فزرار الهوم والإشعارات ممكن يطلعوك لحظة.");
-        }
-        if (Prefs.b(a, Strict.K_DARK, true) && !Strict.canTurnScreenOff(a)) {
-            msg.append("\n\nالتطبيق مش هيقدر يطفي الشاشة لما تصحى (فعّل خدمة سهولة الوصول أو مدير الجهاز). "
-                    + "هتفضل سودا بأقل إضاءة لحد ما تطفي لوحدها.");
+        msg.append("\n\nزرار الهوم والإشعارات ممكن يطلعوك لحظة، والقفل بيرجعك على طول.");
+        if (Prefs.b(a, Strict.K_DARK, true)) {
+            msg.append("\n\nلو دوست باور الشاشة هتطلع سودا بأقل إضاءة لحد ما تطفي لوحدها.");
         }
         msg.append("\n\nلو حصل طارئ: ريستارت إجباري (باور + خفض الصوت مع بعض ٧ ثواني) بيلغي القفل.");
 
@@ -311,24 +245,6 @@ final class StrictPage {
                 .show();
     }
 
-    private void removeAdmin() {
-        if (Strict.scheduled(a)) {
-            Toast.makeText(a, "مينفعش وقت القفل", Toast.LENGTH_LONG).show();
-            return;
-        }
-        DevicePolicyManager dpm = (DevicePolicyManager) a.getSystemService(Context.DEVICE_POLICY_SERVICE);
-        try {
-            if (Strict.isOwner(a)) {
-                dpm.clearDeviceOwnerApp(a.getPackageName());
-            } else if (Strict.isAdmin(a)) {
-                dpm.removeActiveAdmin(Strict.admin(a));
-            }
-        } catch (Exception e) {
-            Toast.makeText(a, "معرفتش أشيل الصلاحية", Toast.LENGTH_LONG).show();
-        }
-        refresh();
-    }
-
     void refresh() {
         if (strictButton == null) {
             return;
@@ -346,36 +262,15 @@ final class StrictPage {
             strictState.setText("");
             strictButton.setText("ابدأ القفل بالشروط");
         }
-        int lockN = Strict.lockPresses(a);
         int unlockN = Strict.unlockPresses(a);
-        lockCount.setText(Strict.ar(lockN));
         unlockCount.setText(Strict.ar(unlockN));
-        String how = "بيقفل الشاشة على طول من غير وقت، ومش بيتفتح غير لما تدوس رفع الصوت "
-                + Strict.ar(unlockN) + " مرات ورا بعض. ";
-        if (Strict.volumeLockOn(a)) {
-            how += "تقدر تقفل من أي مكان لما تدوس رفع الصوت " + Strict.ar(lockN)
-                    + " مرات ورا بعض والشاشة منورة (محتاج خدمة سهولة الوصول)، "
-                    + "أو من الزرار التالت بإطار أصفر في الزرار العائم. ";
-        } else {
-            how += "القفل بالضغط على الصوت مقفول، فبيتقفل بس من الزرار التالت بإطار أصفر في الزرار العائم. ";
-        }
-        how += "لو الشاشة طافية دوس باور الأول، الشاشة هتطلع سودا، وبعدها اضغط رفع الصوت.";
-        instantInfo.setText(how);
+        instantInfo.setText("في الزرار العائم فيه زرار تالت بإطار أصفر: بيقفل الشاشة على طول من غير وقت، "
+                + "ومش بيتفتح غير لما تدوس رفع الصوت " + Strict.ar(unlockN) + " مرات ورا بعض. "
+                + "لو الشاشة طافية دوس باور الأول، الشاشة هتطلع سودا، وبعدها اضغط رفع الصوت.");
         delayInput.setEnabled(!Strict.scheduled(a));
         minutesInput.setEnabled(!Strict.scheduled(a));
 
-        boolean owner = Strict.isOwner(a);
-        boolean admin = Strict.isAdmin(a);
         mark(overlayState, Settings.canDrawOverlays(a), "الظهور فوق التطبيقات");
-        mark(a11yState, accessibilityOn(a), "خدمة سهولة الوصول");
         mark(batteryState, Strict.ignoringBattery(a), "مستثنى من توفير البطارية");
-        mark(adminState, admin, "مدير الجهاز");
-        adminButton.setVisibility(admin ? View.GONE : View.VISIBLE);
-        removeAdminButton.setVisibility(admin ? View.VISIBLE : View.GONE);
-        removeAdminButton.setText(owner ? "شيل صلاحية Device Owner (لازم قبل ما تمسح التطبيق)"
-                : "شيل صلاحية مدير الجهاز (لازم قبل ما تمسح التطبيق)");
-        ownerState.setText(owner
-                ? "✔ التطبيق كمان Device Owner: القفل كامل (هوم وتطبيقات أخيرة وقايمة الباور مقفولين من النظام)."
-                : "متقدم واختياري: التطبيق بيدعم Device Owner بأمر adb لقفل أقوى (الخطوات في README).");
     }
 }
