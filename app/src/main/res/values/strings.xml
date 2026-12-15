@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">قفل اللمس</string>
+    <string name="tile_label">قفل اللمس</string>
+    <string name="accessibility_description">التطبيق بيستخدم الخدمة دي لحاجتين بس: قراءة أزرار الصوت (عشان اختصار رفع + خفض يقفل ويفك)، ومنع زر الرجوع وزرار التطبيقات الأخيرة وقت القفل. مفيش قراءة لمحتوى الشاشة ولا للكلام المكتوب، ومفيش أي بيانات بتتبعت.</string>
+</resources>
