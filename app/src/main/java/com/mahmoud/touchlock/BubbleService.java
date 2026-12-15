@@ -463,6 +463,17 @@ public class BubbleService extends Service {
             Toast.makeText(this, "فيه قفل بالشروط شغال بالفعل", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (Strict.pinNeedsSetup(this)) {
+            // Ask in the app before locking, so the user can turn pinning on.
+            try {
+                startActivity(new Intent(this, SettingsActivity.class)
+                        .putExtra(SettingsActivity.EXTRA_CAT, "strict")
+                        .putExtra(StrictPage.EXTRA_ASK_INSTANT, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                return;
+            } catch (Exception ignored) {
+            }
+        }
         Toast.makeText(this, "مقفول. " + Strict.unlockHint(this), Toast.LENGTH_LONG).show();
         Strict.lockNowUntilVolume(this);
     }

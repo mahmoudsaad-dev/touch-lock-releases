@@ -173,6 +173,9 @@ public class StrictLockActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             hideBars();
+            if (inLockTask()) {
+                Prefs.setB(this, Strict.K_PIN_WORKED, true);
+            }
         }
     }
 

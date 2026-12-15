@@ -24,6 +24,8 @@ import android.widget.Toast;
  */
 final class StrictPage {
 
+    static final String EXTRA_ASK_INSTANT = "askPinInstant";
+
     private final Activity a;
     private final LinearLayout root;
     private EditText delayInput;
@@ -32,6 +34,8 @@ final class StrictPage {
     private Button strictButton;
     private TextView overlayState;
     private TextView batteryState;
+    private TextView pinState;
+    private boolean waitingPin;
     private TextView instantInfo;
     private TextView unlockCount;
 
@@ -154,17 +158,6 @@ final class StrictPage {
             }
         });
         root.addView(pin);
-        plain("لازم \"تثبيت النوافذ\" يكون شغال: الأمان والخصوصية ← إعدادات أمان تانية ← تثبيت النوافذ. ولو بعد الفتح طلب رقم سري، اقفل \"اطلب رقم سري قبل فك التثبيت\" من نفس المكان.", 13, 0xFF9E9E9E);
-        button("افتح إعدادات الأمان", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                try {
-                    a.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
-                } catch (Exception e) {
-                    a.startActivity(new Intent(Settings.ACTION_SETTINGS));
-                }
-            }
-        });
 
         strictState = plain("", 15, Color.WHITE);
         strictButton = button("ابدأ القفل بالشروط", new View.OnClickListener() {
@@ -215,7 +208,56 @@ final class StrictPage {
             }
         });
 
+        pinState = plain("", 15, 0xFFB0B0B0);
+        plain("عشان الإشعارات والهوم يتقفلوا وقت القفل. شغّل \"تثبيت النوافذ\" (ممكن تلاقيه في الأمان والخصوصية ← إعدادات أمان تانية). "
+                + "ولو بعد الفتح طلب رقم سري، اقفل \"اطلب رقم سري قبل فك التثبيت\" من نفس المكان.", 13, 0xFF9E9E9E);
+        button("٣. تثبيت النوافذ (للإشعارات والهوم)", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                waitingPin = true;
+                Strict.openPinSettings(a);
+            }
+        });
+
         refresh();
+
+        if (a.getIntent().getBooleanExtra(EXTRA_ASK_INSTANT, false)) {
+            a.getIntent().removeExtra(EXTRA_ASK_INSTANT);
+            askPin(new Runnable() {
+                @Override
+                public void run() {
+                    Toast.makeText(a, "مقفول. " + Strict.unlockHint(a), Toast.LENGTH_LONG).show();
+                    Strict.lockNowUntilVolume(a);
+                }
+            });
+        }
+    }
+
+    /**
+     * The phone's app pinning looks off: say why it's needed and open the
+     * setting. "كمّل القفل" locks anyway (pinning may still work if the
+     * phone just won't report its setting).
+     */
+    private void askPin(final Runnable lockAnyway) {
+        new AlertDialog.Builder(a)
+                .setTitle("شغّل تثبيت النوافذ")
+                .setMessage("عشان الإشعارات والهوم يتقفلوا وقت القفل، التطبيق محتاج \"تثبيت النوافذ\" يكون شغال في إعدادات الموبايل. "
+                        + "دوس \"افتح الإعدادات\"، شغّله، وارجع هنا.")
+                .setPositiveButton("افتح الإعدادات", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        waitingPin = true;
+                        Strict.openPinSettings(a);
+                    }
+                })
+                .setNeutralButton("كمّل القفل", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        lockAnyway.run();
+                    }
+                })
+                .setNegativeButton("رجوع", null)
+                .show();
     }
 
     private void mark(TextView tv, boolean ok, String name) {
@@ -239,6 +281,19 @@ final class StrictPage {
                     Uri.parse("package:" + a.getPackageName())));
             return;
         }
+        if (Strict.pinNeedsSetup(a)) {
+            askPin(new Runnable() {
+                @Override
+                public void run() {
+                    confirmStart();
+                }
+            });
+            return;
+        }
+        confirmStart();
+    }
+
+    private void confirmStart() {
         final int delay = read(delayInput, 0, 0, Strict.MAX_DELAY);
         final int minutes = read(minutesInput, 2, 1, Strict.MAX_MINUTES);
         Prefs.setI(a, Strict.K_DELAY, delay);
@@ -300,5 +355,11 @@ final class StrictPage {
 
         mark(overlayState, Settings.canDrawOverlays(a), "الظهور فوق التطبيقات");
         mark(batteryState, Strict.ignoringBattery(a), "مستثنى من توفير البطارية");
+        boolean pinOk = Strict.pinReady(a);
+        mark(pinState, pinOk, "تثبيت النوافذ");
+        if (waitingPin && pinOk) {
+            waitingPin = false;
+            Toast.makeText(a, "✔ تثبيت النوافذ شغال", Toast.LENGTH_SHORT).show();
+        }
     }
 }

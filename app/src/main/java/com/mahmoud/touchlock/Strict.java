@@ -26,6 +26,8 @@ public final class Strict {
     public static final String K_PIN = "strictPin";
     /** Set once the pin request was shown for the running lock, so it isn't asked again and again. */
     public static final String K_PIN_ASKED = "strictPinAsked";
+    /** Set once app pinning really started on this phone. */
+    public static final String K_PIN_WORKED = "strictPinWorked";
 
     public static final int MAX_DELAY = 600;
     public static final int MAX_MINUTES = 720;
@@ -108,6 +110,50 @@ public final class Strict {
      * end time, and only opens with the set number of volume-up presses in a
      * row (three by default), or a restart.
      */
+    /**
+     * Whether Android's app pinning ("Pin windows" on Samsung) is turned on:
+     * 1 on, 0 off, -1 the phone won't say.
+     */
+    public static int pinningSetting(Context c) {
+        try {
+            return Settings.System.getInt(c.getContentResolver(), "lock_to_app_enabled") != 0 ? 1 : 0;
+        } catch (Settings.SettingNotFoundException e) {
+            return 0;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Pinning is on, or it already worked once on this phone. */
+    public static boolean pinReady(Context c) {
+        return pinningSetting(c) == 1 || Prefs.b(c, K_PIN_WORKED, false);
+    }
+
+    /** The user wants pinning but the phone's setting for it looks off. */
+    public static boolean pinNeedsSetup(Context c) {
+        return Prefs.b(c, K_PIN, true) && !pinReady(c);
+    }
+
+    /** Opens the screen with the pinning switch, or the security settings. */
+    public static void openPinSettings(Context c) {
+        Intent[] tries = {
+                new Intent().setClassName("com.android.settings",
+                        "com.android.settings.Settings$ScreenPinningSettingsActivity"),
+                new Intent(Settings.ACTION_SECURITY_SETTINGS),
+                new Intent(Settings.ACTION_SETTINGS)
+        };
+        for (Intent i : tries) {
+            if (!(c instanceof android.app.Activity)) {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            try {
+                c.startActivity(i);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     public static void lockNowUntilVolume(Context c) {
         long now = SystemClock.elapsedRealtime();
         long wall = System.currentTimeMillis();
