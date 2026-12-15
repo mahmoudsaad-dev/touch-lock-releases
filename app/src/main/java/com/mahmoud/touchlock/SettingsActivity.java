@@ -89,8 +89,17 @@ public class SettingsActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            Strict.unpinIfStray(this);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        Strict.unpinIfStray(this);
         if (strictPage != null) {
             handler.removeCallbacks(strictTick);
             handler.post(strictTick);

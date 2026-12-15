@@ -50,8 +50,17 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            Strict.unpinIfStray(this);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        Strict.unpinIfStray(this);
         if (Strict.active(this)) {
             // A strict or instant lock is running: go straight back to the lock screen.
             Strict.launchActivity(this);

@@ -33,6 +33,10 @@ public class StrictService extends Service {
     public static final String ACTION_CANCEL = "com.mahmoud.touchlock.STRICT_CANCEL";
     public static final String ACTION_CHECK = "com.mahmoud.touchlock.STRICT_CHECK";
     public static final String ACTION_ENDED = "com.mahmoud.touchlock.STRICT_ENDED";
+    /** The lock screen is about to ask Android to pin: step the overlay aside. */
+    public static final String ACTION_PIN_WAIT = "com.mahmoud.touchlock.STRICT_PIN_WAIT";
+    /** Pinning started (or the wait ran out): put the overlay back. */
+    public static final String ACTION_PIN_DONE = "com.mahmoud.touchlock.STRICT_PIN_DONE";
     public static final int NOTIF_ID = 43;
 
     private static final int STATE_NONE = -1;
@@ -52,6 +56,15 @@ public class StrictService extends Service {
             update();
             if (Strict.scheduled(StrictService.this)) {
                 handler.postDelayed(this, 1000L);
+            }
+        }
+    };
+
+    private final Runnable pinWaitOver = new Runnable() {
+        @Override
+        public void run() {
+            if (engaged && Strict.active(StrictService.this)) {
+                showOverlay();
             }
         }
     };
@@ -84,6 +97,20 @@ public class StrictService extends Service {
         if (!Strict.scheduled(this)) {
             end();
             return START_NOT_STICKY;
+        }
+        if (ACTION_PIN_WAIT.equals(action) && engaged) {
+            // Android's "pin this app?" question can end up under our black
+            // overlay, where nobody sees it. Take the overlay off while it's
+            // asked; the black lock screen is still there.
+            removeOverlay();
+            handler.removeCallbacks(pinWaitOver);
+            handler.postDelayed(pinWaitOver, 60000L);
+            return START_STICKY;
+        }
+        if (ACTION_PIN_DONE.equals(action) && engaged) {
+            handler.removeCallbacks(pinWaitOver);
+            pinWaitOver.run();
+            return START_STICKY;
         }
         try {
             startForeground(NOTIF_ID, buildNotification(Strict.active(this)));
@@ -131,6 +158,7 @@ public class StrictService extends Service {
         boolean wasEngaged = engaged;
         engaged = false;
         handler.removeCallbacks(tick);
+        handler.removeCallbacks(pinWaitOver);
         removeOverlay();
         Strict.clear(this);
         sendBroadcast(new Intent(ACTION_ENDED).setPackage(getPackageName()));

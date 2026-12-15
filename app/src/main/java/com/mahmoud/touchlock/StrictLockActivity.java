@@ -41,6 +41,7 @@ public class StrictLockActivity extends Activity {
                 return;
             }
             updateLabel();
+            notePinned();
             handler.postDelayed(this, 1000L);
         }
     };
@@ -138,8 +139,38 @@ public class StrictLockActivity extends Activity {
             return;
         }
         Prefs.setB(this, Strict.K_PIN_ASKED, true);
+        pinReported = false;
+        tellService(StrictService.ACTION_PIN_WAIT);
+        // Ask a moment later, once the overlay is off and this screen is on top.
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || !Strict.active(StrictLockActivity.this)) {
+                    return;
+                }
+                try {
+                    startLockTask();
+                } catch (Exception e) {
+                    tellService(StrictService.ACTION_PIN_DONE);
+                }
+            }
+        }, 400L);
+    }
+
+    private boolean pinReported;
+
+    /** Once Android pinned this screen, remember it and bring the overlay back. */
+    private void notePinned() {
+        if (!pinReported && Prefs.b(this, Strict.K_PIN_ASKED, false) && inLockTask()) {
+            pinReported = true;
+            Prefs.setB(this, Strict.K_PIN_WORKED, true);
+            tellService(StrictService.ACTION_PIN_DONE);
+        }
+    }
+
+    private void tellService(String action) {
         try {
-            startLockTask();
+            startService(new Intent(this, StrictService.class).setAction(action));
         } catch (Exception ignored) {
         }
     }
@@ -173,9 +204,7 @@ public class StrictLockActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             hideBars();
-            if (inLockTask()) {
-                Prefs.setB(this, Strict.K_PIN_WORKED, true);
-            }
+            notePinned();
         }
     }
 

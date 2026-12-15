@@ -134,6 +134,24 @@ public final class Strict {
         return Prefs.b(c, K_PIN, true) && !pinReady(c);
     }
 
+    /**
+     * If the user said yes to Android's pin question after the lock already
+     * ended, Android pins whatever screen of ours is showing. Undo that.
+     */
+    public static void unpinIfStray(android.app.Activity act) {
+        if (scheduled(act)) {
+            return;
+        }
+        try {
+            android.app.ActivityManager am =
+                    (android.app.ActivityManager) act.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null && am.getLockTaskModeState() != android.app.ActivityManager.LOCK_TASK_MODE_NONE) {
+                act.stopLockTask();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     /** Opens the screen with the pinning switch, or the security settings. */
     public static void openPinSettings(Context c) {
         Intent[] tries = {
