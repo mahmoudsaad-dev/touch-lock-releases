@@ -49,6 +49,11 @@ public class LockOverlayView extends FrameLayout {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (Strict.handleVolumeKey(getContext(), event)) {
+            // Instant lock: the overlay can hold the key focus, so it counts
+            // the volume-up presses too.
+            return true;
+        }
         if (blockKeys) {
             int code = event.getKeyCode();
             if (code == KeyEvent.KEYCODE_BACK

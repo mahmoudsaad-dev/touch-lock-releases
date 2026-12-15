@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -28,6 +30,17 @@ public class SettingsActivity extends Activity {
     private Button alphaButton;
     private TextView overlayState;
     private TextView a11yState;
+    private StrictPage strictPage;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable strictTick = new Runnable() {
+        @Override
+        public void run() {
+            if (strictPage != null) {
+                strictPage.refresh();
+                handler.postDelayed(this, 1000L);
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -60,8 +73,12 @@ public class SettingsActivity extends Activity {
             autoRow();
         } else if ("bubble".equals(cat)) {
             head("الزرار العائم");
-            row("bubble", "علامة في حافة الشاشة", "علامة صغيرة بقفل. دوس عليها فتفتح زرارين جنب بعض: قفل أسود وقفل شفاف.", false);
+            row("bubble", "علامة في حافة الشاشة", "علامة صغيرة بقفل. دوس عليها فتفتح ٣ زراير جنب بعض: قفل أسود، وقفل شفاف، وقفل فوري بإطار أصفر بيتفتح بـ٣ ضغطات رفع صوت.", false);
             alphaRow();
+        } else if ("strict".equals(cat)) {
+            head("القفل بالشروط");
+            strictPage = new StrictPage(this, root);
+            strictPage.build();
         } else if ("perm".equals(cat)) {
             head("الأذونات والتشغيل");
             permPage();
@@ -75,6 +92,10 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (strictPage != null) {
+            handler.removeCallbacks(strictTick);
+            handler.post(strictTick);
+        }
         if (overlayState != null) {
             boolean ok = Settings.canDrawOverlays(this);
             overlayState.setText(ok ? "✔ إذن الظهور فوق التطبيقات: ممنوح"
@@ -95,6 +116,12 @@ public class SettingsActivity extends Activity {
             alphaButton.setText("الشفافية: " + Math.round(Prefs.i(this, "bubbleAlpha", 150) * 100f / 255f)
                     + "% (دوس للتغيير)");
         }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        handler.removeCallbacks(strictTick);
     }
 
     private int dp(int v) {

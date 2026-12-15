@@ -52,6 +52,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Strict.active(this)) {
+            // A strict or instant lock is running: go straight back to the lock screen.
+            Strict.launchActivity(this);
+        }
+        if (Strict.scheduled(this)) {
+            startService(new Intent(this, StrictService.class).setAction(StrictService.ACTION_CHECK));
+        }
         refresh();
     }
 
@@ -234,7 +241,8 @@ public class MainActivity extends Activity {
         root.addView(sec);
         addRow("black", 0xFF1E2A44, "الشاشة وقت القفل", "السواد والإضاءة والاهتزاز والتنبيهات", "lock");
         addRow("corner", 0xFF1F3A2E, "طرق الفك", "إزاي تفك القفل: ضغط مطول أو وقت", "unlock");
-        addRow("bubble", 0xFF2E2547, "الزرار العائم", "علامة في حافة الشاشة تفتح زرارين", "bubble");
+        addRow("bubble", 0xFF2E2547, "الزرار العائم", "علامة في حافة الشاشة تفتح ٣ زراير", "bubble");
+        addRow("blockKeys", 0xFF3A2424, "القفل بالشروط", "يقفل الموبايل مدة محددة، والتجهيز مرة واحدة", "strict");
         setContentView(scroll);
     }
 

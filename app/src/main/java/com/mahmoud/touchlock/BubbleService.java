@@ -28,8 +28,10 @@ import android.widget.LinearLayout;
 import android.widget.Toast;
 
 /**
- * Edge handle (semi-transparent pill with a lock). Tap it and a drawer opens with two
- * buttons side by side: lock with black screen, lock without. Drag the pill up/down and
+ * Edge handle (semi-transparent pill with a lock). Tap it and a drawer opens with three
+ * buttons side by side: lock with black screen, lock without, and the instant lock
+ * (amber outline) that locks the phone right away and opens only with three
+ * volume-up presses in a row. Drag the pill up/down and
  * it sticks to the nearest edge. Sizes never change; only the opacity does.
  */
 public class BubbleService extends Service {
@@ -284,12 +286,17 @@ public class BubbleService extends Service {
         private final RectF r = new RectF();
 
         LockButton(Context c, boolean black) {
+            this(c, black, false);
+        }
+
+        LockButton(Context c, boolean black, boolean instant) {
             super(c);
             bg.setColor(black ? 0xFF000000 : 0x40FFFFFF);
             st.setStyle(Paint.Style.STROKE);
-            st.setColor(0xCCFFFFFF);
-            st.setStrokeWidth(dp(1));
-            setContentDescription(black ? "قفل مع شاشة سودا" : "قفل من غير شاشة سودا");
+            st.setColor(instant ? 0xFFFFB300 : 0xCCFFFFFF);
+            st.setStrokeWidth(dp(instant ? 2 : 1));
+            setContentDescription(instant ? "قفل فوري، بيتفتح بـ٣ ضغطات رفع صوت"
+                    : black ? "قفل مع شاشة سودا" : "قفل من غير شاشة سودا");
         }
 
         @Override
@@ -363,11 +370,22 @@ public class BubbleService extends Service {
 
         LockButton b1 = new LockButton(this, true);
         LockButton b2 = new LockButton(this, false);
+        LockButton b3 = new LockButton(this, true, true);
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(dp(BTN), dp(BTN));
         p1.rightMargin = dp(GAP);
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(dp(BTN), dp(BTN));
+        p2.rightMargin = dp(GAP);
+        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(dp(BTN), dp(BTN));
         box.addView(b1, p1);
         box.addView(b2, p2);
+        box.addView(b3, p3);
+        b3.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                closeDrawer();
+                lockInstant();
+            }
+        });
         b1.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -383,7 +401,7 @@ public class BubbleService extends Service {
             }
         });
 
-        int w = dp(6) * 2 + dp(BTN) * 2 + dp(GAP);
+        int w = dp(6) * 2 + dp(BTN) * 3 + dp(GAP) * 2;
         int h = dp(6) * 2 + dp(BTN);
         drawerLp = new WindowManager.LayoutParams(
                 w, h,
@@ -437,6 +455,16 @@ public class BubbleService extends Service {
             }
         } catch (Exception ignored) {
         }
+    }
+
+    /** Locks right away with no end time; only three volume-up presses open it. */
+    private void lockInstant() {
+        if (Strict.scheduled(this)) {
+            Toast.makeText(this, "فيه قفل بالشروط شغال بالفعل", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Toast.makeText(this, "مقفول. رفع الصوت ٣ مرات ورا بعض عشان تفتح", Toast.LENGTH_LONG).show();
+        Strict.lockNowUntilVolume(this);
     }
 
     @Override
