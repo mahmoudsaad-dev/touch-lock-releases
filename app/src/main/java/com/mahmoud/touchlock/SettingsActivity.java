@@ -68,13 +68,22 @@ public class SettingsActivity extends Activity {
             row("vibrate", "اهتزاز", "اهتزاز خفيف لما القفل يشتغل أو يتفك.", true);
         } else if ("unlock".equals(cat)) {
             head("طرق الفك");
-            row("corner", "ضغط مطول على الركن العلوي", "اضغط ٣ ثواني على الركن العلوي الأيمن والقفل يتفك.", true);
-            row("twoFinger", "ضغط مطول بإصبعين", "اضغط بإصبعين ٣ ثواني في أي مكان.", false);
-            row("blockKeys", "منع زر الرجوع والتطبيقات", "أزرار الرجوع والتطبيقات الأخيرة ماتشتغلش وقت القفل.", true);
+            note("الطرق دي بتفتح القفل الأسود والشفاف وتجربة القفل. القفل لمدة محددة مبيتفتحش غير لما المدة تخلص. لازم طريقة واحدة على الأقل تفضل شغالة.");
+            method(Unlock.K_VOLUME, "volume", "رفع الصوت كذا مرة",
+                    "دوس رفع الصوت " + Strict.ar(Strict.unlockPresses(this)) + " مرات ورا بعض. العدد بيتغير من صفحة القفل بالشروط.");
+            method(Unlock.K_CORNER, "corner", "ضغط مطول على الركن العلوي", "اضغط ٣ ثواني على الركن اللي فوق يمين.");
+            method(Unlock.K_TWO_FINGER, "twoFinger", "ضغط مطول بإصبعين", "اضغط بإصبعين ٣ ثواني في أي مكان.");
+            pinMethod();
+            method(Unlock.K_BIO, "bio", "البصمة", Unlock.bioAvailable(this)
+                    ? "اضغط مطول على الشاشة ثانية، وبعدين حط صباعك على بصمة الموبايل."
+                    : "الموبايل ده مفيهوش بصمة متسجلة، فالطريقة دي مش متاحة.");
+            method(Unlock.K_TAPS, "taps", "٤ ضغطات على الركن اللي تحت", "دوس ٤ مرات بسرعة على الركن اللي تحت شمال.");
+            method(Unlock.K_SEQ, "volume", "أزرار الصوت بالترتيب", "دوس صوت فوق، وبعدين تحت، وبعدين فوق، في خلال ٣ ثواني.");
             autoRow();
+            row("blockKeys", "منع زر الرجوع والتطبيقات", "أزرار الرجوع والتطبيقات الأخيرة ماتشتغلش وقت القفل.", true);
         } else if ("bubble".equals(cat)) {
             head("الزرار العائم");
-            row("bubble", "علامة في حافة الشاشة", "دوس على العلامة فيطلع زرارين: الأسود بيقفل بشاشة سودا ويتفتح برفع الصوت أو بضغط ٣ ثواني على الركن اللي فوق يمين، والشفاف بيمنع اللمس والفيديو ظاهر.", false);
+            row("bubble", "علامة في حافة الشاشة", "دوس على العلامة فيطلع زرارين: الأسود بيقفل بشاشة سودا، والشفاف بيمنع اللمس والفيديو ظاهر. الاتنين بيتفتحوا بالطرق اللي مشغلها في صفحة طرق الفك.", false);
             alphaRow();
         } else if ("strict".equals(cat)) {
             head("القفل بالشروط");
@@ -174,6 +183,103 @@ public class SettingsActivity extends Activity {
         card(key, title, desc, s);
     }
 
+    private void lastOneToast() {
+        Toast.makeText(this, "لازم طريقة فتح واحدة على الأقل تفضل شغالة", Toast.LENGTH_LONG).show();
+    }
+
+    /** An unlock way with a switch; the last one that's on can't be turned off. */
+    private Switch method(final String key, String demo, String title, String desc) {
+        final Switch s = new Switch(this);
+        Ui.styleSwitch(s);
+        s.setContentDescription(title);
+        s.setChecked(Unlock.on(this, key));
+        s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton v, boolean on) {
+                if (!on && Unlock.isLastOne(SettingsActivity.this, key)) {
+                    lastOneToast();
+                    v.setChecked(true);
+                    return;
+                }
+                if (on && Unlock.K_BIO.equals(key) && !Unlock.bioAvailable(SettingsActivity.this)) {
+                    Toast.makeText(SettingsActivity.this, "سجّل بصمة في إعدادات الموبايل الأول", Toast.LENGTH_LONG).show();
+                    v.setChecked(false);
+                    return;
+                }
+                if (on && Unlock.K_PIN.equals(key) && Unlock.pinCode(SettingsActivity.this).length() < 4) {
+                    v.setChecked(false);
+                    askPin(true);
+                    return;
+                }
+                Prefs.setB(SettingsActivity.this, key, on);
+            }
+        });
+        card(demo, title, desc, s);
+        return s;
+    }
+
+    private Switch pinSwitch;
+
+    private void pinMethod() {
+        pinSwitch = method(Unlock.K_PIN, "pin", "رقم سري على الشاشة",
+                "اضغط مطول على الشاشة ثانية فتطلع لوحة أرقام، واكتب رقمك.");
+        LinearLayout card = (LinearLayout) root.getChildAt(root.getChildCount() - 1);
+        card.addView(Ui.button(this, "غيّر الرقم السري", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                askPin(false);
+            }
+        }), Ui.full(this, 12));
+    }
+
+    /** Asks for a new PIN (4 to 8 digits), twice; turnOn switches the way on after. */
+    private void askPin(final boolean turnOn) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        final android.widget.EditText first = pinField("الرقم السري (من ٤ لـ٨ أرقام)");
+        final android.widget.EditText second = pinField("اكتبه تاني");
+        box.addView(first);
+        box.addView(second);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("الرقم السري لفتح القفل")
+                .setView(box)
+                .setPositiveButton("حفظ", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        String a = first.getText().toString().trim();
+                        String b = second.getText().toString().trim();
+                        if (a.length() < 4 || a.length() > 8 || !a.matches("[0-9]+")) {
+                            Toast.makeText(SettingsActivity.this, "الرقم لازم يكون من ٤ لـ٨ أرقام", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        if (!a.equals(b)) {
+                            Toast.makeText(SettingsActivity.this, "الرقمين مش زي بعض", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        Unlock.setPinCode(SettingsActivity.this, a);
+                        Toast.makeText(SettingsActivity.this, "اتحفظ الرقم السري", Toast.LENGTH_SHORT).show();
+                        if (turnOn) {
+                            Prefs.setB(SettingsActivity.this, Unlock.K_PIN, true);
+                            if (pinSwitch != null) {
+                                pinSwitch.setChecked(true);
+                            }
+                        }
+                    }
+                })
+                .setNegativeButton("رجوع", null)
+                .show();
+    }
+
+    private android.widget.EditText pinField(String hint) {
+        android.widget.EditText e = new android.widget.EditText(this);
+        e.setHint(hint);
+        e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER
+                | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8)});
+        return e;
+    }
+
     private void bubbleToggle(CompoundButton v, boolean on) {
         Intent i = new Intent(this, BubbleService.class);
         if (on) {
@@ -206,11 +312,15 @@ public class SettingsActivity extends Activity {
                     }
                 }
                 idx = (idx + 1) % AUTO_MINUTES.length;
+                if (AUTO_MINUTES[idx] == 0 && Unlock.isLastOne(SettingsActivity.this, Unlock.K_AUTO)) {
+                    idx = 1;
+                    lastOneToast();
+                }
                 Prefs.setI(SettingsActivity.this, "autoMinutes", AUTO_MINUTES[idx]);
                 onResume();
             }
         });
-        card("auto", "الفك التلقائي", "القفل يتفك لوحده بعد المدة اللي تختارها.", autoButton);
+        card("auto", "فتح تلقائي بعد مدة", "القفل يتفتح لوحده بعد المدة اللي تختارها.", autoButton);
     }
 
     private void alphaRow() {
@@ -239,6 +349,12 @@ public class SettingsActivity extends Activity {
             }
         });
         card("alpha", "شفافية العلامة", "كل ما النسبة تقل العلامة تبقى أشف.", alphaButton);
+    }
+
+    private void note(String t) {
+        TextView tv = Ui.text(this, t, 14, Ui.SUB, false);
+        tv.setPadding(0, dp(12), 0, 0);
+        root.addView(tv);
     }
 
     private LinearLayout section(String title) {

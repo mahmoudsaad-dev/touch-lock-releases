@@ -259,7 +259,7 @@ public class MainActivity extends Activity {
         sec.setPadding(0, dp(22), 0, dp(2));
         root.addView(sec);
         addRow("black", 0xFF1E2A44, "شكل القفل", "السواد والإضاءة والاهتزاز", "lock");
-        addRow("corner", 0xFF1F3A2E, "طرق الفك", "ضغط مطول على الركن أو بإصبعين، أو وقت", "unlock");
+        addRow("corner", 0xFF1F3A2E, "طرق الفك", "رفع الصوت، الركن، رقم سري، بصمة، وغيرهم", "unlock");
         addRow("bubble", 0xFF2E2547, "الزرار العائم", "قفل أسود وقفل شفاف بضغطة", "bubble");
         addRow("blockKeys", 0xFF3A2424, "القفل بالشروط", "مدة محددة، وعدد ضغطات الفتح، والتجهيز", "strict");
         setContentView(scroll);

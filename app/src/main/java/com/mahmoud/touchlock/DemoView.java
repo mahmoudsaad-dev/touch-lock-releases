@@ -338,6 +338,38 @@ public class DemoView extends View {
                 LockGlyph.draw(c, pillX + dp(4), py2 + dp(14), dp(8), Color.argb((int) (255 * f), 255, 255, 255));
                 break;
             }
+            case "pin": {
+                phone(c, 0xFF1B1B1B, 0);
+                p.setStyle(Paint.Style.FILL);
+                int lit = (int) (t * 5f);
+                for (int row = 0; row < 3; row++) {
+                    for (int col = 0; col < 3; col++) {
+                        int k = row * 3 + col;
+                        p.setColor(k == lit + 2 ? 0xFF4CAF50 : 0x66FFFFFF);
+                        c.drawCircle(px + pw * (0.28f + 0.22f * col), py + ph * (0.32f + 0.17f * row), dp(3), p);
+                    }
+                }
+                break;
+            }
+            case "bio": {
+                phone(c, 0xFF1B1B1B, 0);
+                Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+                ring.setStyle(Paint.Style.STROKE);
+                ring.setStrokeWidth(dp(1.5f));
+                ring.setColor(t > 0.5f ? 0xFF4CAF50 : 0xAAFFFFFF);
+                float cx = px + pw / 2;
+                float cy = py + ph / 2;
+                for (int i = 1; i <= 3; i++) {
+                    c.drawCircle(cx, cy, dp(3) * i, ring);
+                }
+                break;
+            }
+            case "taps": {
+                phone(c, blue, 0);
+                int n = (int) (t * 6f);
+                finger(c, px + dp(8), py + ph - dp(8), n % 2 == 0 && n < 5);
+                break;
+            }
             default:
                 phone(c, blue, 0);
                 break;

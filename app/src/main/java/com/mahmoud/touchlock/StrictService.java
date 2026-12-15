@@ -141,6 +141,10 @@ public class StrictService extends Service {
             showState(STATE_PENDING);
             return;
         }
+        if (Strict.autoTimeUp(this)) {
+            Strict.unlockNow(this);
+            return;
+        }
         if (!engaged) {
             engage();
         }
@@ -194,7 +198,14 @@ public class StrictService extends Service {
             public void onUnlockRequested() {
                 Strict.unlockNow(StrictService.this);
             }
-        }, Strict.volumeMode(this), false, true, dp(120), dp(44));
+        }, Strict.volumeMode(this) && Unlock.on(this, Unlock.K_CORNER),
+                Strict.volumeMode(this) && Unlock.on(this, Unlock.K_TWO_FINGER), true, dp(120), dp(44));
+        overlay.setMethods(Strict.volumeMode(this), new LockOverlayView.Fingerprint() {
+            @Override
+            public void ask() {
+                Strict.launchActivity(StrictService.this, true);
+            }
+        });
         overlay.setBackgroundColor(Color.BLACK);
         if (!dark) {
             TextView label = new TextView(this);

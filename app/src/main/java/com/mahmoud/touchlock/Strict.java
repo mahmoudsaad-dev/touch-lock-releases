@@ -78,7 +78,7 @@ public final class Strict {
 
     /** "دوس رفع الصوت ٣ مرات ورا بعض عشان تفتح" with the current count. */
     public static String unlockHint(Context c) {
-        return "دوس رفع الصوت " + ar(unlockPresses(c)) + " مرات ورا بعض، أو اضغط ٣ ثواني على الركن اللي فوق يمين عشان تفتح";
+        return Unlock.hint(c);
     }
 
     private Strict() {
@@ -208,17 +208,29 @@ public final class Strict {
         if (!volumeMode(c) || !active(c)) {
             return false;
         }
-        boolean down = event.getAction() == android.view.KeyEvent.ACTION_DOWN;
-        if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_VOLUME_UP) {
-            if (down && event.getRepeatCount() == 0) {
-                volumeUpPressed(c);
-            }
-            return true;
+        return watcher(c).onKey(event);
+    }
+
+    private static Unlock.Watcher watcher;
+
+    private static synchronized Unlock.Watcher watcher(Context c) {
+        if (watcher == null) {
+            final Context app = c.getApplicationContext();
+            watcher = new Unlock.Watcher(app, new Runnable() {
+                @Override
+                public void run() {
+                    unlockNow(app);
+                }
+            });
         }
-        if (down) {
-            resetVolume();
-        }
-        return false;
+        return watcher;
+    }
+
+    /** The instant lock opens by itself after the minutes set in "طرق الفك", if that's on. */
+    public static boolean autoTimeUp(Context c) {
+        int m = Unlock.autoMinutes(c);
+        return m > 0 && active(c) && volumeMode(c)
+                && SystemClock.elapsedRealtime() - Prefs.get(c).getLong(K_START, 0L) >= m * 60000L;
     }
 
     public static synchronized void resetVolume() {
@@ -322,7 +334,13 @@ public final class Strict {
     }
 
     public static void launchActivity(Context c) {
+        launchActivity(c, false);
+    }
+
+    /** With askFingerprint, the lock screen asks for the phone's fingerprint. */
+    public static void launchActivity(Context c, boolean askFingerprint) {
         Intent i = new Intent(c, StrictLockActivity.class)
+                .putExtra(StrictLockActivity.EXTRA_BIO, askFingerprint)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
         try {
             c.startActivity(i);

@@ -178,9 +178,9 @@ final class StrictPage {
             }
         });
 
-        section("القفل الأسود من الزرار العائم");
+        section("فتح قفل الزرار العائم");
         instantInfo = plain("", 14, Ui.SUB);
-        unlockCount = stepper("عدد ضغطات رفع الصوت عشان يفتح", Strict.K_VOL_UNLOCK_PRESSES,
+        unlockCount = stepper("عدد ضغطات رفع الصوت عشان يفتح (للزرارين)", Strict.K_VOL_UNLOCK_PRESSES,
                 Strict.DEFAULT_UNLOCK_PRESSES, Strict.MIN_UNLOCK_PRESSES);
 
         section("تجهيز القفل (مرة واحدة)");
@@ -344,9 +344,8 @@ final class StrictPage {
         }
         int unlockN = Strict.unlockPresses(a);
         unlockCount.setText(Strict.ar(unlockN));
-        instantInfo.setText("بيقفل على طول من غير وقت، ويتفتح لما تدوس رفع الصوت "
-                + Strict.ar(unlockN) + " مرات ورا بعض، أو تضغط ٣ ثواني على الركن اللي فوق يمين. "
-                + "لو الشاشة طافية دوس باور الأول وبعدين افتح.");
+        instantInfo.setText("القفل الأسود والشفاف بيتفتحوا بالطرق اللي مشغلها في صفحة \"طرق الفك\". "
+                + Unlock.hint(a) + ". لو الشاشة طافية دوس باور الأول.");
         delayInput.setEnabled(!Strict.scheduled(a));
         minutesInput.setEnabled(!Strict.scheduled(a));
 

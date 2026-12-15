@@ -29,6 +29,34 @@ import android.widget.TextView;
  */
 public class StrictLockActivity extends Activity {
 
+    static final String EXTRA_BIO = "askFingerprint";
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        askFingerprintIfAsked(intent);
+    }
+
+    private void askFingerprintIfAsked(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(EXTRA_BIO, false)) {
+            return;
+        }
+        intent.removeExtra(EXTRA_BIO);
+        if (!Strict.active(this) || !Strict.volumeMode(this)) {
+            return;
+        }
+        Bio.ask(this, new Runnable() {
+            @Override
+            public void run() {
+                Strict.unlockNow(StrictLockActivity.this);
+            }
+        }, new Runnable() {
+            @Override
+            public void run() {
+            }
+        });
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView label;
     private boolean receiverOn;
@@ -117,6 +145,7 @@ public class StrictLockActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        askFingerprintIfAsked(getIntent());
         handler.removeCallbacks(relaunch);
         if (!Strict.active(this)) {
             release();
@@ -172,7 +201,7 @@ public class StrictLockActivity extends Activity {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
             float zone = 120 * getResources().getDisplayMetrics().density;
-            if (Strict.volumeMode(this) && e.getX() >= width - zone && e.getY() <= zone * 1.4f) {
+            if (Strict.volumeMode(this) && Unlock.on(this, Unlock.K_CORNER) && e.getX() >= width - zone && e.getY() <= zone * 1.4f) {
                 handler.removeCallbacks(cornerHeld);
                 handler.postDelayed(cornerHeld, 3000L);
             }

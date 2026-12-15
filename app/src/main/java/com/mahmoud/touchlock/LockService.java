@@ -286,6 +286,17 @@ public class LockService extends Service {
                 unlock();
             }
         }, corner, twoFinger, blockKeys, cornerPx, insetPx);
+        // Partial lock windows don't take key focus, so the other ways only work full screen.
+        overlay.setMethods(!partial, new LockOverlayView.Fingerprint() {
+            @Override
+            public void ask() {
+                try {
+                    startActivity(new Intent(LockService.this, UnlockActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+                } catch (Exception ignored) {
+                }
+            }
+        });
         overlay.setBackgroundColor(black ? Color.BLACK : Color.TRANSPARENT);
 
         if (Prefs.b(this, "indicator", true) && !partial) {
@@ -305,7 +316,7 @@ public class LockService extends Service {
 
         if (Prefs.b(this, "hint", true) && (!partial || box[2] >= dp(220))) {
             TextView hint = new TextView(this);
-            hint.setText("للفك: اضغط مطولاً ٣ ثواني على الركن العلوي الأيمن");
+            hint.setText(partial ? "للفك: اضغط مطولاً ٣ ثواني على الركن العلوي الأيمن" : Unlock.hint(this));
             hint.setTextColor(0xCCFFFFFF);
             hint.setTextSize(13);
             hint.setBackgroundColor(0x66000000);
@@ -315,6 +326,9 @@ public class LockService extends Service {
                     FrameLayout.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             hintParams.bottomMargin = dp(48);
+            hintParams.leftMargin = dp(16);
+            hintParams.rightMargin = dp(16);
+            hint.setGravity(Gravity.CENTER);
             overlay.addView(hint, hintParams);
         }
 
