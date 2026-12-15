@@ -93,12 +93,18 @@ public class LockService extends Service {
                 cancelCountdown();
             } else if (state == ST_LOCKED || Prefs.locked(this)) {
                 unlock();
-            } else {
+            } else if (Premium.allowLock(this)) {
                 partial = false;
                 startCountdown();
+            } else if (state == ST_IDLE) {
+                stopSelf();
             }
         } else {
             // ACTION_LOCK
+            if (state == ST_IDLE && !Premium.allowLock(this)) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             if (state == ST_IDLE) {
                 partial = intent.getBooleanExtra(EXTRA_PARTIAL, false);
                 trialSeconds = intent.getIntExtra(EXTRA_TRIAL_SECONDS, 0);

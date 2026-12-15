@@ -173,6 +173,9 @@ public final class Strict {
     }
 
     public static void lockNowUntilVolume(Context c) {
+        if (!Premium.allowLock(c)) {
+            return;
+        }
         long now = SystemClock.elapsedRealtime();
         long wall = System.currentTimeMillis();
         Prefs.get(c).edit()

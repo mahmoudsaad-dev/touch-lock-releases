@@ -8,8 +8,8 @@ android {
         applicationId "dev.mahmoud.touchlock"
         minSdk 26
         targetSdk 33
-        versionCode 23
-        versionName "3.3"
+        versionCode 24
+        versionName "3.4"
     }
 
     signingConfigs {
@@ -29,6 +29,15 @@ android {
             signingConfig signingConfigs.release
             debuggable false
         }
+        // The Google Play build: same as release, but the paywall is on
+        // (app/src/play/res/values/flags.xml sets enforce_paywall to true).
+        // Make it with: ./gradlew bundlePlay, or Android Studio > Build >
+        // Generate Signed App Bundle > variant "play", signed with your own upload key.
+        play {
+            initWith release
+            signingConfig null
+            matchingFallbacks = ['release']
+        }
     }
 
     compileOptions {
@@ -37,4 +46,9 @@ android {
     }
 
     lint { abortOnError false }
+}
+
+dependencies {
+    // Google Play Billing (subscriptions). Only used when enforce_paywall is true.
+    implementation 'com.android.billingclient:billing:9.2.1'
 }

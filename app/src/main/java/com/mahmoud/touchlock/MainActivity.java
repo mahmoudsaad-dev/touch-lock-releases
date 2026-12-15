@@ -59,11 +59,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Strict.unpinIfStray(this);
-        BubbleService.ensure(this);
         if (Strict.active(this)) {
             // A strict or instant lock is running: go straight back to the lock screen.
             Strict.launchActivity(this);
         }
+        // Google Play build only: ask Google for the subscription on every start, and
+        // show the subscription screen while there is none.
+        Premium.refresh(this);
+        if (Premium.blocked(this) && !Strict.active(this)) {
+            startActivity(new Intent(this, PaywallActivity.class));
+            finish();
+            return;
+        }
+        BubbleService.ensure(this);
         if (Strict.scheduled(this)) {
             startService(new Intent(this, StrictService.class).setAction(StrictService.ACTION_CHECK));
         }
@@ -262,6 +270,9 @@ public class MainActivity extends Activity {
         addRow("corner", 0xFF1F3A2E, "طرق الفك", "رفع الصوت، الركن، رقم سري، بصمة، وغيرهم", "unlock");
         addRow("bubble", 0xFF2E2547, "الزرار العائم", "قفل أسود وقفل شفاف بضغطة", "bubble");
         addRow("blockKeys", 0xFF3A2424, "القفل بالشروط", "مدة محددة، وعدد ضغطات الفتح، والتجهيز", "strict");
+        addRow("pin", 0xFF3A3424, "الاشتراك", Premium.enforced(this)
+                ? "التجربة المجانية والخطط وإدارة الاشتراك"
+                : "النسخة دي مفتوحة للتجربة", "premium");
         setContentView(scroll);
     }
 
@@ -324,6 +335,10 @@ public class MainActivity extends Activity {
     }
 
     private void openPage(String cat) {
+        if ("premium".equals(cat)) {
+            startActivity(new Intent(this, PaywallActivity.class));
+            return;
+        }
         startActivity(new Intent(this, SettingsActivity.class)
                 .putExtra(SettingsActivity.EXTRA_CAT, cat));
     }

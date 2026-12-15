@@ -88,3 +88,9 @@ ANDROID_HOME=$HOME/android-sdk ./gradlew assembleRelease
 - `Ui` — الألوان والكروت والأزرار المشتركة.
 - `BootReceiver` — يرجّع الزرار العائم بعد الريستارت والتحديث.
 - `Strict` / `StrictService` / `StrictLockActivity` / `StrictPage` — القفل بالشروط والقفل الفوري.
+
+## 3.4: الاشتراك
+
+- شاشة اشتراك فيها خطة شهرية وسنوية وتجربة مجانية ٧ أيام، والأسعار بتيجي من جوجل بلاي.
+- النسخ العادية وأي APK للتجربة مفتوحة على طول. نسخة جوجل بلاي بس (`./gradlew bundlePlay`) هي اللي بتطلب الاشتراك.
+- التفاصيل وخطوات Play Console في [docs/PLAY_BILLING.md](docs/PLAY_BILLING.md).

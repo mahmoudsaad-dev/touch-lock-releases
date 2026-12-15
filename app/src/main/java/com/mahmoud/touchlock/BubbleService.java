@@ -108,6 +108,11 @@ public class BubbleService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        if (Premium.blocked(this)) {
+            // Google Play build with no subscription: keep the setting, hide the button.
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (pill != null && !pill.isAttachedToWindow()) {
             // The system took the button off the screen: put it back.
             pill = null;
@@ -440,7 +445,7 @@ public class BubbleService extends Service {
 
     /** Starts the floating button again if the user turned it on and it isn't showing. */
     public static void ensure(Context c) {
-        if (!Prefs.b(c, "bubble", false) || !Settings.canDrawOverlays(c)) {
+        if (!Prefs.b(c, "bubble", false) || !Settings.canDrawOverlays(c) || Premium.blocked(c)) {
             return;
         }
         Intent i = new Intent(c, BubbleService.class);
