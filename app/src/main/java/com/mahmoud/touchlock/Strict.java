@@ -22,6 +22,10 @@ public final class Strict {
     public static final String K_DELAY = "strictDelayMin";
     public static final String K_MINUTES = "strictMinutes";
     public static final String K_DARK = "strictDark";
+    /** Pin the black lock screen (Android app pinning) so the shade and home are blocked. */
+    public static final String K_PIN = "strictPin";
+    /** Set once the pin request was shown for the running lock, so it isn't asked again and again. */
+    public static final String K_PIN_ASKED = "strictPinAsked";
 
     public static final int MAX_DELAY = 600;
     public static final int MAX_MINUTES = 720;
@@ -95,6 +99,7 @@ public final class Strict {
                 .putInt(K_BOOT, bootCount(c))
                 .putLong(K_SET_ELAPSED, now)
                 .putBoolean(K_VOLUME, false)
+                .putBoolean(K_PIN_ASKED, false)
                 .commit();
     }
 
@@ -114,6 +119,7 @@ public final class Strict {
                 .putInt(K_BOOT, bootCount(c))
                 .putLong(K_SET_ELAPSED, now)
                 .putBoolean(K_VOLUME, true)
+                .putBoolean(K_PIN_ASKED, false)
                 .commit();
         resetVolume();
         Intent i = new Intent(c, StrictService.class).setAction(StrictService.ACTION_START);
@@ -187,6 +193,7 @@ public final class Strict {
                 .remove(K_BOOT)
                 .remove(K_SET_ELAPSED)
                 .remove(K_VOLUME)
+                .remove(K_PIN_ASKED)
                 .commit();
     }
 

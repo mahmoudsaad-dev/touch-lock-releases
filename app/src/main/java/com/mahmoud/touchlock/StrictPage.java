@@ -142,6 +142,20 @@ final class StrictPage {
         });
         root.addView(dark);
 
+        Switch pin = new Switch(a);
+        pin.setText("ثبّت الشاشة السودا (يمنع الإشعارات والهوم). أندرويد هيسألك توافق كل مرة تقفل");
+        pin.setTextColor(Color.WHITE);
+        pin.setChecked(Prefs.b(a, Strict.K_PIN, true));
+        pin.setPadding(0, dp(8), 0, dp(8));
+        pin.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton v, boolean on) {
+                Prefs.setB(a, Strict.K_PIN, on);
+            }
+        });
+        root.addView(pin);
+        plain("لو السؤال مظهرش: الإعدادات ← الأمان والخصوصية ← إعدادات أمان تانية ← تثبيت التطبيقات، وشغّلها.", 13, 0xFF9E9E9E);
+
         strictState = plain("", 15, Color.WHITE);
         strictButton = button("ابدأ القفل بالشروط", new View.OnClickListener() {
             @Override
@@ -223,7 +237,11 @@ final class StrictPage {
         StringBuilder msg = new StringBuilder();
         msg.append(delay == 0 ? "الموبايل هيتقفل دلوقتي" : "الموبايل هيتقفل بعد " + delay + " دقيقة")
                 .append(" لمدة ").append(minutes).append(" دقيقة، ومش هتقدر تفتحه قبل ما المدة تخلص.");
-        msg.append("\n\nزرار الهوم والإشعارات ممكن يطلعوك لحظة، والقفل بيرجعك على طول.");
+        if (Prefs.b(a, Strict.K_PIN, true)) {
+            msg.append("\n\nأندرويد هيسألك تثبّت التطبيق: دوس موافق عشان الإشعارات والهوم يتقفلوا.");
+        } else {
+            msg.append("\n\nزرار الهوم والإشعارات ممكن يطلعوك لحظة، والقفل بيرجعك على طول.");
+        }
         if (Prefs.b(a, Strict.K_DARK, true)) {
             msg.append("\n\nلو دوست باور الشاشة هتطلع سودا بأقل إضاءة لحد ما تطفي لوحدها.");
         }

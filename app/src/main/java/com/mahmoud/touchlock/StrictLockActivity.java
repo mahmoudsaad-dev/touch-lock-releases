@@ -1,6 +1,7 @@
 package com.mahmoud.touchlock;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -22,7 +23,9 @@ import android.widget.TextView;
 /**
  * The black screen shown during the strict lock. It shows above the system
  * lock screen, so pressing power wakes the phone to pure black at the lowest
- * brightness. If the home key takes the user out, it comes straight back.
+ * brightness. It pins itself (app pinning, after the user confirms) so the
+ * notification shade, home and recents stay shut. If the user still gets out,
+ * it comes straight back.
  */
 public class StrictLockActivity extends Activity {
 
@@ -118,8 +121,32 @@ public class StrictLockActivity extends Activity {
             return;
         }
         hideBars();
+        pin();
         handler.removeCallbacks(tick);
         handler.post(tick);
+    }
+
+    /**
+     * App pinning (a normal Android feature, no special permission): while
+     * pinned, the notification shade, home and recents don't open. Android
+     * asks the user to confirm once per lock; if they say no, the lock goes
+     * on without it.
+     */
+    private void pin() {
+        if (!Prefs.b(this, Strict.K_PIN, true) || inLockTask()
+                || Prefs.b(this, Strict.K_PIN_ASKED, false)) {
+            return;
+        }
+        Prefs.setB(this, Strict.K_PIN_ASKED, true);
+        try {
+            startLockTask();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private boolean inLockTask() {
+        ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        return am != null && am.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE;
     }
 
     @Override
@@ -193,6 +220,12 @@ public class StrictLockActivity extends Activity {
     private void release() {
         handler.removeCallbacks(tick);
         handler.removeCallbacks(relaunch);
+        if (inLockTask()) {
+            try {
+                stopLockTask();
+            } catch (Exception ignored) {
+            }
+        }
         if (!isFinishing()) {
             finish();
         }
