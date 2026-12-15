@@ -37,10 +37,98 @@ public final class Strict {
     /** Instant lock: no end time, only three volume-up presses open it. */
     private static final String K_VOLUME = "strictVolumeUnlock";
 
-    public static final int VOLUME_PRESSES = 3;
-    public static final long VOLUME_WINDOW_MS = 3000L;
-    private static final long[] volumePresses = new long[VOLUME_PRESSES];
+    /** Volume-up presses: on/off switch and the two counts the user can change. */
+    public static final String K_VOL_LOCK_ON = "volLockOn";
+    public static final String K_VOL_LOCK_PRESSES = "volLockPresses";
+    public static final String K_VOL_UNLOCK_PRESSES = "volUnlockPresses";
+    public static final int DEFAULT_LOCK_PRESSES = 5;
+    public static final int DEFAULT_UNLOCK_PRESSES = 3;
+    public static final int MIN_LOCK_PRESSES = 3;
+    public static final int MIN_UNLOCK_PRESSES = 2;
+    public static final int MAX_PRESSES = 10;
+    private static final long[] volumePresses = new long[MAX_PRESSES];
     private static int volumeCount;
+
+    /** True when pressing volume up a number of times locks the phone at once. */
+    public static boolean volumeLockOn(Context c) {
+        return Prefs.b(c, K_VOL_LOCK_ON, true);
+    }
+
+    public static int lockPresses(Context c) {
+        return clamp(Prefs.i(c, K_VOL_LOCK_PRESSES, DEFAULT_LOCK_PRESSES), MIN_LOCK_PRESSES);
+    }
+
+    public static int unlockPresses(Context c) {
+        return clamp(Prefs.i(c, K_VOL_UNLOCK_PRESSES, DEFAULT_UNLOCK_PRESSES), MIN_UNLOCK_PRESSES);
+    }
+
+    private static int clamp(int v, int min) {
+        return Math.max(min, Math.min(MAX_PRESSES, v));
+    }
+
+    /** Time allowed for a run of presses: at least 3 seconds, 0.7 s per press. */
+    public static long windowMs(int presses) {
+        return Math.max(3000L, presses * 700L);
+    }
+
+    public static long unlockWindowMs(Context c) {
+        return windowMs(unlockPresses(c));
+    }
+
+    /** Arabic digits for the labels, e.g. 3 -> ٣. */
+    public static String ar(int n) {
+        String d = "٠١٢٣٤٥٦٧٨٩";
+        StringBuilder b = new StringBuilder();
+        for (char ch : String.valueOf(n).toCharArray()) {
+            b.append(d.charAt(ch - '0'));
+        }
+        return b.toString();
+    }
+
+    /** "دوس رفع الصوت ٣ مرات ورا بعض عشان تفتح" with the current count. */
+    public static String unlockHint(Context c) {
+        return "دوس رفع الصوت " + ar(unlockPresses(c)) + " مرات ورا بعض عشان تفتح";
+    }
+
+    /**
+     * Counts volume-up presses while nothing is locked. When the count the
+     * user set is reached in time, the instant lock starts. The key is never
+     * swallowed here, so the volume still changes as usual.
+     */
+    public static synchronized boolean countLockPress(Context c, android.view.KeyEvent event) {
+        if (!volumeLockOn(c) || scheduled(c)) {
+            volumeCount = 0;
+            return false;
+        }
+        boolean down = event.getAction() == android.view.KeyEvent.ACTION_DOWN;
+        if (!down) {
+            return false;
+        }
+        if (event.getKeyCode() != android.view.KeyEvent.KEYCODE_VOLUME_UP) {
+            volumeCount = 0;
+            return false;
+        }
+        if (event.getRepeatCount() != 0) {
+            return false;
+        }
+        int need = lockPresses(c);
+        long now = SystemClock.uptimeMillis();
+        if (volumeCount > 0 && now - volumePresses[0] > windowMs(need)) {
+            volumeCount = 0;
+        }
+        volumePresses[volumeCount++] = now;
+        if (volumeCount < need) {
+            return false;
+        }
+        volumeCount = 0;
+        if (!Settings.canDrawOverlays(c)) {
+            android.widget.Toast.makeText(c, "القفل محتاج إذن الظهور فوق التطبيقات",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return false;
+        }
+        lockNowUntilVolume(c);
+        return true;
+    }
 
     private Strict() {
     }
@@ -66,8 +154,9 @@ public final class Strict {
     }
 
     /**
-     * Instant lock from the floating button: starts now, has no end time,
-     * and only opens with three volume-up presses in a row (or a restart).
+     * Instant lock (floating button or volume-up presses): starts now, has no
+     * end time, and only opens with the set number of volume-up presses in a
+     * row (three by default), or a restart.
      */
     public static void lockNowUntilVolume(Context c) {
         long now = SystemClock.elapsedRealtime();
@@ -129,12 +218,13 @@ public final class Strict {
         if (!active(c) || !volumeMode(c)) {
             return false;
         }
+        int need = unlockPresses(c);
         long now = SystemClock.uptimeMillis();
-        if (volumeCount > 0 && now - volumePresses[0] > VOLUME_WINDOW_MS) {
+        if (volumeCount > 0 && now - volumePresses[0] > windowMs(need)) {
             volumeCount = 0;
         }
         volumePresses[volumeCount++] = now;
-        if (volumeCount < VOLUME_PRESSES) {
+        if (volumeCount < need) {
             return false;
         }
         volumeCount = 0;

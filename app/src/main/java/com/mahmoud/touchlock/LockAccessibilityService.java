@@ -10,7 +10,8 @@ import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Reads the volume keys for the lock shortcut, and swallows back / recents
+ * Reads the volume keys for the lock shortcut and the instant lock (volume up
+ * pressed a set number of times), and swallows back / recents
  * while the screen is locked. During the strict lock it also: sends the user
  * back to the black lock screen whenever another app or the notification
  * shade opens (it looks only at which app opened, never at screen content),
@@ -110,6 +111,14 @@ public class LockAccessibilityService extends AccessibilityService {
             }
             // The volume shortcut must not do anything while the strict lock runs.
             return false;
+        }
+
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            // Volume up a set number of times (5 by default) locks at once.
+            // The key still goes on, so the volume changes as usual.
+            if (Strict.countLockPress(this, event)) {
+                return false;
+            }
         }
 
         if (!Prefs.b(this, "volumeShortcut", true)) {

@@ -295,7 +295,7 @@ public class BubbleService extends Service {
             st.setStyle(Paint.Style.STROKE);
             st.setColor(instant ? 0xFFFFB300 : 0xCCFFFFFF);
             st.setStrokeWidth(dp(instant ? 2 : 1));
-            setContentDescription(instant ? "قفل فوري، بيتفتح بـ٣ ضغطات رفع صوت"
+            setContentDescription(instant ? "قفل فوري، بيتفتح بضغطات رفع الصوت"
                     : black ? "قفل مع شاشة سودا" : "قفل من غير شاشة سودا");
         }
 
@@ -463,7 +463,7 @@ public class BubbleService extends Service {
             Toast.makeText(this, "فيه قفل بالشروط شغال بالفعل", Toast.LENGTH_SHORT).show();
             return;
         }
-        Toast.makeText(this, "مقفول. رفع الصوت ٣ مرات ورا بعض عشان تفتح", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "مقفول. " + Strict.unlockHint(this), Toast.LENGTH_LONG).show();
         Strict.lockNowUntilVolume(this);
     }
 

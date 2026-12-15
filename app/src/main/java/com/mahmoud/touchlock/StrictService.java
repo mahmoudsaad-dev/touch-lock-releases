@@ -78,7 +78,7 @@ public class StrictService extends Service {
                         // Instant lock: keep the black screen up a few seconds,
                         // so there is time for the three volume-up presses.
                         handler.removeCallbacks(screenOffRunnable);
-                        handler.postDelayed(screenOffRunnable, Strict.VOLUME_WINDOW_MS + 1000L);
+                        handler.postDelayed(screenOffRunnable, Strict.unlockWindowMs(context) + 1000L);
                     } else {
                         Strict.screenOff(context);
                     }
@@ -197,7 +197,7 @@ public class StrictService extends Service {
         if (!dark) {
             TextView label = new TextView(this);
             label.setText(Strict.volumeMode(this)
-                    ? "🔒 مقفول، دوس رفع الصوت ٣ مرات ورا بعض عشان تفتح"
+                    ? "🔒 مقفول، " + Strict.unlockHint(this)
                     : "🔒 مقفول لحد " + Strict.clock(this, Strict.untilWall(this)));
             label.setTextColor(0xFF6E6E6E);
             label.setTextSize(15);
@@ -272,7 +272,7 @@ public class StrictService extends Service {
                 .setOngoing(true);
         if (active && Strict.volumeMode(this)) {
             return b.setContentTitle("الموبايل مقفول")
-                    .setContentText("دوس رفع الصوت ٣ مرات ورا بعض عشان تفتحه")
+                    .setContentText(Strict.unlockHint(this))
                     .setShowWhen(false)
                     .build();
         }

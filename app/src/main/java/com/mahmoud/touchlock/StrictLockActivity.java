@@ -183,7 +183,7 @@ public class StrictLockActivity extends Activity {
     private void updateLabel() {
         if (label.getVisibility() == View.VISIBLE) {
             label.setText(Strict.volumeMode(this)
-                    ? "🔒 مقفول، دوس رفع الصوت ٣ مرات ورا بعض عشان تفتح"
+                    ? "🔒 مقفول، " + Strict.unlockHint(this)
                     : "🔒 مقفول لحد " + Strict.clock(this, Strict.untilWall(this)));
         }
     }

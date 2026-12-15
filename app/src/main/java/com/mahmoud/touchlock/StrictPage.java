@@ -38,6 +38,9 @@ final class StrictPage {
     private Button adminButton;
     private Button removeAdminButton;
     private TextView ownerState;
+    private TextView instantInfo;
+    private TextView lockCount;
+    private TextView unlockCount;
 
     StrictPage(Activity a, LinearLayout root) {
         this.a = a;
@@ -89,6 +92,44 @@ final class StrictPage {
         return v;
     }
 
+    /** A row with a label, the number, and − / + buttons that save to prefs. */
+    private TextView stepper(String label, final String key, final int def, final int min) {
+        plain(label, 15, Color.WHITE);
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView value = new TextView(a);
+        value.setTextSize(20);
+        value.setTextColor(Color.WHITE);
+        value.setPadding(dp(16), 0, dp(16), 0);
+        Button minus = new Button(a);
+        minus.setText("−");
+        Button plus = new Button(a);
+        plus.setText("+");
+        View.OnClickListener l = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Strict.scheduled(a)) {
+                    Toast.makeText(a, "مينفعش تغيّر العدد وقت القفل", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                int n = Prefs.i(a, key, def) + (v.getId() == 1 ? 1 : -1);
+                n = Math.max(min, Math.min(Strict.MAX_PRESSES, n));
+                Prefs.setI(a, key, n);
+                refresh();
+            }
+        };
+        plus.setId(1);
+        minus.setId(2);
+        minus.setOnClickListener(l);
+        plus.setOnClickListener(l);
+        row.addView(minus);
+        row.addView(value);
+        row.addView(plus);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        root.addView(row);
+        return value;
+    }
+
     void build() {
         plain("الموبايل يتقفل ومفيش أي طريقة تفتحه لحد ما المدة تخلص، "
                 + "لا الركن ولا الإشعار ولا أزرار الصوت. تقدر تخليه يبدأ فورًا أو بعد شوية.", 14, 0xFFB0B0B0);
@@ -116,10 +157,41 @@ final class StrictPage {
             }
         });
 
-        plain("القفل الفوري من الزرار العائم", 18, Color.WHITE);
-        plain("في الزرار العائم فيه زرار تالت بإطار أصفر: بيقفل الشاشة على طول من غير وقت، "
-                + "ومش بيتفتح غير لما تدوس رفع الصوت ٣ مرات ورا بعض (في خلال ٣ ثواني). "
-                + "لو الشاشة طافية دوس باور الأول، الشاشة هتطلع سودا، وبعدها رفع الصوت ٣ مرات.", 14, 0xFFB0B0B0);
+        plain("القفل الفوري بأزرار الصوت", 18, Color.WHITE);
+        instantInfo = plain("", 14, 0xFFB0B0B0);
+
+        Switch volLock = new Switch(a);
+        volLock.setText("اقفل بالضغط على رفع الصوت كذا مرة ورا بعض (من أي مكان)");
+        volLock.setTextColor(Color.WHITE);
+        volLock.setChecked(Strict.volumeLockOn(a));
+        volLock.setPadding(0, dp(8), 0, dp(8));
+        volLock.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton v, boolean on) {
+                Prefs.setB(a, Strict.K_VOL_LOCK_ON, on);
+                refresh();
+            }
+        });
+        root.addView(volLock);
+
+        lockCount = stepper("عدد الضغطات عشان يقفل", Strict.K_VOL_LOCK_PRESSES,
+                Strict.DEFAULT_LOCK_PRESSES, Strict.MIN_LOCK_PRESSES);
+        unlockCount = stepper("عدد الضغطات عشان يفتح", Strict.K_VOL_UNLOCK_PRESSES,
+                Strict.DEFAULT_UNLOCK_PRESSES, Strict.MIN_UNLOCK_PRESSES);
+        button("رجّع العدد للأصل (٥ يقفل، ٣ يفتح)", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (Strict.scheduled(a)) {
+                    Toast.makeText(a, "مينفعش تغيّر العدد وقت القفل", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Prefs.get(a).edit()
+                        .remove(Strict.K_VOL_LOCK_PRESSES)
+                        .remove(Strict.K_VOL_UNLOCK_PRESSES)
+                        .apply();
+                refresh();
+            }
+        });
 
         plain("تجهيز القفل (مرة واحدة)", 18, Color.WHITE);
         plain("كله من إعدادات الموبايل، من غير كمبيوتر. دوس كل زرار وفعّل الصلاحية، وارجع هنا.", 14, 0xFFB0B0B0);
@@ -267,13 +339,28 @@ final class StrictPage {
             strictButton.setText("إلغاء قبل ما يبدأ");
         } else if (Strict.active(a)) {
             strictState.setText(Strict.volumeMode(a)
-                    ? "🔒 مقفول، دوس رفع الصوت ٣ مرات ورا بعض عشان تفتح"
+                    ? "🔒 مقفول، " + Strict.unlockHint(a)
                     : "🔒 مقفول لحد " + Strict.clock(a, Strict.untilWall(a)));
             strictButton.setText("مقفول");
         } else {
             strictState.setText("");
             strictButton.setText("ابدأ القفل بالشروط");
         }
+        int lockN = Strict.lockPresses(a);
+        int unlockN = Strict.unlockPresses(a);
+        lockCount.setText(Strict.ar(lockN));
+        unlockCount.setText(Strict.ar(unlockN));
+        String how = "بيقفل الشاشة على طول من غير وقت، ومش بيتفتح غير لما تدوس رفع الصوت "
+                + Strict.ar(unlockN) + " مرات ورا بعض. ";
+        if (Strict.volumeLockOn(a)) {
+            how += "تقدر تقفل من أي مكان لما تدوس رفع الصوت " + Strict.ar(lockN)
+                    + " مرات ورا بعض والشاشة منورة (محتاج خدمة سهولة الوصول)، "
+                    + "أو من الزرار التالت بإطار أصفر في الزرار العائم. ";
+        } else {
+            how += "القفل بالضغط على الصوت مقفول، فبيتقفل بس من الزرار التالت بإطار أصفر في الزرار العائم. ";
+        }
+        how += "لو الشاشة طافية دوس باور الأول، الشاشة هتطلع سودا، وبعدها اضغط رفع الصوت.";
+        instantInfo.setText(how);
         delayInput.setEnabled(!Strict.scheduled(a));
         minutesInput.setEnabled(!Strict.scheduled(a));
 
