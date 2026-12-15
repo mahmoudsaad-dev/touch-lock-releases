@@ -154,7 +154,17 @@ final class StrictPage {
             }
         });
         root.addView(pin);
-        plain("لو السؤال مظهرش: الإعدادات ← الأمان والخصوصية ← إعدادات أمان تانية ← تثبيت التطبيقات، وشغّلها. ولو بعد الفتح طلب رقم سري، اقفل \"اطلب رقم سري قبل فك التثبيت\" من نفس المكان.", 13, 0xFF9E9E9E);
+        plain("لازم \"تثبيت النوافذ\" يكون شغال: الأمان والخصوصية ← إعدادات أمان تانية ← تثبيت النوافذ. ولو بعد الفتح طلب رقم سري، اقفل \"اطلب رقم سري قبل فك التثبيت\" من نفس المكان.", 13, 0xFF9E9E9E);
+        button("افتح إعدادات الأمان", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    a.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+                } catch (Exception e) {
+                    a.startActivity(new Intent(Settings.ACTION_SETTINGS));
+                }
+            }
+        });
 
         strictState = plain("", 15, Color.WHITE);
         strictButton = button("ابدأ القفل بالشروط", new View.OnClickListener() {

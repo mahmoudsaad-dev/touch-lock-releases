@@ -62,7 +62,6 @@
 
         <activity
             android:name=".StrictLockActivity"
-            android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
             android:showWhenLocked="true"

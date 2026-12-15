@@ -227,7 +227,9 @@ public class StrictLockActivity extends Activity {
             }
         }
         if (!isFinishing()) {
-            finish();
+            // Its own task is shown in recents (Samsung won't pin a task
+            // hidden from recents), so take the whole task away when done.
+            finishAndRemoveTask();
         }
     }
 
