@@ -8,8 +8,8 @@ android {
         applicationId "dev.mahmoud.touchlock"
         minSdk 26
         targetSdk 33
-        versionCode 22
-        versionName "3.1"
+        versionCode 21
+        versionName "3.0"
     }
 
     signingConfigs {
