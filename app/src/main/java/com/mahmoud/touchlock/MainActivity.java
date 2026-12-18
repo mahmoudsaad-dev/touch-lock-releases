@@ -274,6 +274,7 @@ public class MainActivity extends Activity {
                 ? "التجربة المجانية والخطط وإدارة الاشتراك"
                 : "النسخة دي مفتوحة للتجربة", "premium");
         setContentView(scroll);
+        Ui.fitSystemBars(scroll);
     }
 
     private LinearLayout modeCell(String icon, String title, String sub, final boolean black) {

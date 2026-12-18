@@ -90,6 +90,7 @@ public class AreaActivity extends Activity {
         }), new LinearLayout.LayoutParams(0, dp(52), 1.4f));
         root.addView(row);
         setContentView(root);
+        Ui.fitSystemBars(root);
     }
 
     private LinearLayout.LayoutParams lpMargin() {

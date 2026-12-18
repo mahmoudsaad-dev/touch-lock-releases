@@ -94,6 +94,7 @@ public class SettingsActivity extends Activity {
             permPage();
         }
         setContentView(scroll);
+        Ui.fitSystemBars(scroll);
     }
 
     @Override

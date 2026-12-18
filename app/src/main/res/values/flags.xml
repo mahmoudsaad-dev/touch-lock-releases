@@ -2,10 +2,10 @@
 <resources>
     <!--
       The paywall switch.
-      false here: every build made from the main sources (debug, release, and the
-      APKs shared for testing) is fully open, with no subscription check.
-      The "play" build type overrides it with true in app/src/play/res/values/flags.xml,
-      so only the Google Play bundle (gradlew bundlePlay) asks for the subscription.
+      false here: debug builds and the APKs shared for testing are fully open,
+      with no subscription check.
+      The release build overrides it with true in app/src/release/res/values/flags.xml,
+      so the bundle uploaded to Google Play (gradlew bundleRelease) asks for the subscription.
     -->
     <bool name="enforce_paywall">false</bool>
 </resources>

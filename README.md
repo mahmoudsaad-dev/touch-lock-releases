@@ -94,3 +94,11 @@ ANDROID_HOME=$HOME/android-sdk ./gradlew assembleRelease
 - شاشة اشتراك فيها خطة شهرية وسنوية وتجربة مجانية ٧ أيام، والأسعار بتيجي من جوجل بلاي.
 - النسخ العادية وأي APK للتجربة مفتوحة على طول. نسخة جوجل بلاي بس (`./gradlew bundlePlay`) هي اللي بتطلب الاشتراك.
 - التفاصيل وخطوات Play Console في [docs/PLAY_BILLING.md](docs/PLAY_BILLING.md).
+
+## 3.5: جاهز لجوجل بلاي
+
+- `targetSdk 36` و `compileSdk 36` و Android Gradle Plugin 8.13.0، ومعاه gradle wrapper.
+- الدفع شغال في نسخة release (اللي بتترفع على جوجل بلاي). نسخ debug وأي APK للتجربة مفتوحة.
+- الخدمات اللي في الخلفية بقى نوعها specialUse، والصفحات بقت مبتدخلش تحت شريط الإشعارات وشريط التنقل.
+- خطوات الرفع والاشتراك في [docs/PLAY_BILLING.md](docs/PLAY_BILLING.md).
+
