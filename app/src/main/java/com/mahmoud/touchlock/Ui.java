@@ -124,6 +124,38 @@ final class Ui {
         s.setTextSize(15);
     }
 
+    /**
+     * Android 15+ draws every app behind the status and navigation bars. This pads the
+     * page by the bars' size so nothing sits under them.
+     */
+    static void fitSystemBars(View v) {
+        final int l = v.getPaddingLeft(), t = v.getPaddingTop();
+        final int r = v.getPaddingRight(), b = v.getPaddingBottom();
+        v.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public android.view.WindowInsets onApplyWindowInsets(View view, android.view.WindowInsets in) {
+                int il, it, ir, ib;
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets s = in.getInsets(android.view.WindowInsets.Type.systemBars()
+                            | android.view.WindowInsets.Type.displayCutout()
+                            | android.view.WindowInsets.Type.ime());
+                    il = s.left;
+                    it = s.top;
+                    ir = s.right;
+                    ib = s.bottom;
+                } else {
+                    il = in.getSystemWindowInsetLeft();
+                    it = in.getSystemWindowInsetTop();
+                    ir = in.getSystemWindowInsetRight();
+                    ib = in.getSystemWindowInsetBottom();
+                }
+                view.setPadding(l + il, t + it, r + ir, b + ib);
+                return in;
+            }
+        });
+        v.requestApplyInsets();
+    }
+
     /** "✔ name" in green or "✘ name" in orange. */
     static void status(TextView tv, boolean ok, String okText, String badText) {
         tv.setText(ok ? "✔  " + okText : "✘  " + badText);

@@ -8,7 +8,7 @@ import android.content.Intent;
  * paywall is off never load the billing classes.
  *
  * The switch is the bool resource enforce_paywall: false in app/src/main/res/values/flags.xml
- * (every test APK), true only in app/src/play/res/values/flags.xml (the Google Play bundle).
+ * (every test APK), true only in app/src/release/res/values/flags.xml (the release bundle uploaded to Google Play).
  */
 final class Premium {
 

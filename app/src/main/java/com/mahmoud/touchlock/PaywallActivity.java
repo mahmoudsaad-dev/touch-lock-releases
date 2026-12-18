@@ -46,6 +46,7 @@ public class PaywallActivity extends Activity {
         root.setPadding(dp(18), dp(22), dp(18), dp(28));
         scroll.addView(root);
         setContentView(scroll);
+        Ui.fitSystemBars(scroll);
 
         if (Premium.active(this) || !enforced) {
             root.addView(Ui.topBar(this, "الاشتراك"));
