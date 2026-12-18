@@ -164,7 +164,7 @@ public class StrictLockActivity extends Activity {
      * on without it.
      */
     private void pin() {
-        if (!Prefs.b(this, Strict.K_PIN, true) || inLockTask()
+        if (!Strict.pinOn(this) || inLockTask()
                 || Prefs.b(this, Strict.K_PIN_ASKED, false)) {
             return;
         }
