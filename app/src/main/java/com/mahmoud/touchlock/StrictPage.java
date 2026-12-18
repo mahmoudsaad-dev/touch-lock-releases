@@ -34,6 +34,8 @@ final class StrictPage {
     private TextView overlayState;
     private TextView batteryState;
     private TextView pinState;
+    private TextView pinNote;
+    private Button pinButton;
     private boolean waitingPin;
     private TextView instantInfo;
     private TextView unlockCount;
@@ -69,15 +71,22 @@ final class StrictPage {
     }
 
     private Switch toggle(String label, final String key) {
+        return toggle(label, key, true);
+    }
+
+    private Switch toggle(String label, final String key, boolean def) {
         Switch sw = new Switch(a);
         Ui.styleSwitch(sw);
         sw.setText(label);
-        sw.setChecked(Prefs.b(a, key, true));
+        sw.setChecked(Prefs.b(a, key, def));
         sw.setPadding(0, dp(12), 0, 0);
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton v, boolean on) {
                 Prefs.setB(a, key, on);
+                if (pinButton != null) {
+                    refresh();
+                }
             }
         });
         box.addView(sw);
@@ -169,7 +178,7 @@ final class StrictPage {
         delayInput = number("يبدأ بعد كام دقيقة (0 = دلوقتي)", Prefs.i(a, Strict.K_DELAY, 0));
         minutesInput = number("يفضل مقفول كام دقيقة", Prefs.i(a, Strict.K_MINUTES, 2));
         toggle("لو داس على الباور الشاشة تطلع سودا وبأقل إضاءة", Strict.K_DARK);
-        toggle("ثبّت الشاشة عشان الإشعارات والهوم يتقفلوا", Strict.K_PIN);
+        toggle("ثبّت الشاشة عشان الإشعارات والهوم يتقفلوا", Strict.K_PIN, false);
         strictState = plain("", 15, Ui.TEXT);
         strictButton = button("ابدأ القفل", true, new View.OnClickListener() {
             @Override
@@ -205,9 +214,9 @@ final class StrictPage {
         });
 
         pinState = plain("", 15, Ui.SUB);
-        plain("عشان الإشعارات والهوم يتقفلوا. ممكن تلاقيه في الأمان والخصوصية ← إعدادات أمان تانية. "
+        pinNote = plain("عشان الإشعارات والهوم يتقفلوا. ممكن تلاقيه في الأمان والخصوصية ← إعدادات أمان تانية. "
                 + "ولو بعد الفتح طلب رقم سري، اقفل \"اطلب رقم سري قبل فك التثبيت\" من نفس المكان.", 13, Ui.MUTED);
-        button("٣. تثبيت النوافذ", false, new View.OnClickListener() {
+        pinButton = button("٣. تثبيت النوافذ", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 waitingPin = true;
@@ -297,7 +306,7 @@ final class StrictPage {
         StringBuilder msg = new StringBuilder();
         msg.append(delay == 0 ? "الموبايل هيتقفل دلوقتي" : "الموبايل هيتقفل بعد " + delay + " دقيقة")
                 .append(" لمدة ").append(minutes).append(" دقيقة، ومش هتقدر تفتحه قبل ما المدة تخلص.");
-        if (Prefs.b(a, Strict.K_PIN, true)) {
+        if (Strict.pinOn(a)) {
             msg.append("\n\nأندرويد هيسألك تثبّت التطبيق: دوس موافق عشان الإشعارات والهوم يتقفلوا.");
         } else {
             msg.append("\n\nزرار الهوم والإشعارات ممكن يطلعوك لحظة، والقفل بيرجعك على طول.");
@@ -353,6 +362,11 @@ final class StrictPage {
         mark(batteryState, Strict.ignoringBattery(a), "مستثنى من توفير البطارية");
         boolean pinOk = Strict.pinReady(a);
         mark(pinState, pinOk, "تثبيت النوافذ");
+        // Screen pinning is off unless the user turns it on; hide its setup until then.
+        int pinVis = Strict.pinOn(a) ? View.VISIBLE : View.GONE;
+        pinState.setVisibility(pinVis);
+        pinNote.setVisibility(pinVis);
+        pinButton.setVisibility(pinVis);
         if (waitingPin && pinOk) {
             waitingPin = false;
             Toast.makeText(a, "✔ تثبيت النوافذ شغال", Toast.LENGTH_SHORT).show();

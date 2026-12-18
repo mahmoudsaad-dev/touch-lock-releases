@@ -130,8 +130,13 @@ public final class Strict {
     }
 
     /** The user wants pinning but the phone's setting for it looks off. */
+    /** Screen pinning for the black lock. Off unless the user turns it on. */
+    public static boolean pinOn(Context c) {
+        return Prefs.b(c, K_PIN, false);
+    }
+
     public static boolean pinNeedsSetup(Context c) {
-        return Prefs.b(c, K_PIN, true) && !pinReady(c);
+        return pinOn(c) && !pinReady(c);
     }
 
     /**
